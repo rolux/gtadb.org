@@ -38,7 +38,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "--latest":
 elif official:
     maps = [("day", None, 2.000, (24000, 24000), (47, 144, 176))]
 elif gtadb:
-    maps = [("gtadb", 1, 2.000, (21504, 21504), (178, 178, 255))]   # map v2 (Claude L9 map_v2/render_map.py 2): 2 px/m, open sea color
+    maps = [("gtadb", 1, 2.000, (21504, 21504), (44, 104, 164))]   # map v2 (Claude L9 map_v2/render_map.py 2): 2 px/m, open sea color
 overlays = [
     ("aiwe", 1, aiwe_scale, aiwe_zero),
     ("martipk", 5, 0.558, (2232, -2232)),

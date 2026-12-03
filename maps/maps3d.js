@@ -69,7 +69,7 @@ const map3d6Textures = {
             background: [47, 144, 176],
         },
         "gtadb,1": {
-            background: [178, 178, 255],
+            background: [44, 104, 164],
         },
     },
 };
