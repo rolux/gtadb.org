@@ -300,6 +300,7 @@ gtadb.Map = function() {
                     "yanis,15",
                     "yanis,18",
                     "day",
+                    "satellite,1",
                     "gtadb,1",
                 ]
             },
@@ -2807,7 +2808,7 @@ gtadb.Map = function() {
 
     self.getAvailableTileSets = function() {
         return self.defaults.gta6.tileSets.filter(function(tileSet) {
-            return self.sessionId || tileSet != "cyber,1"
+            return self.sessionId || tileSet != "satellite,1"
         })
     }
 

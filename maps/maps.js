@@ -129,6 +129,16 @@ gtadb.Maps = function(options) {
                 5: [[17, 17], [83, 103]],
                 6: [[34, 34], [167, 206]]
             },
+            "satellite,1": {
+                0: [[0, 0], [2, 3]],
+                1: [[1, 1], [4, 6]],
+                2: [[2, 2], [9, 12]],
+                3: [[5, 5], [19, 24]],
+                4: [[11, 11], [39, 49]],
+                5: [[22, 22], [79, 99]],
+                6: [[44, 44], [159, 199]],
+                7: [[88, 88], [319, 399]]
+            },
             "gtadb,1": {
                 0: [[0, 0], [2, 3]],
                 1: [[1, 1], [5, 6]],
@@ -235,6 +245,7 @@ gtadb.Maps = function(options) {
                     "yanis,15",
                     "yanis,18",
                     "day",
+                    "satellite,1",
                     "gtadb,1",
                 ]
             },
@@ -589,7 +600,7 @@ gtadb.Maps = function(options) {
             self.tiles[v] = {}
             self.tilePaths[v] = {}
             self[gta].tileSets.forEach(function(tileSet) {
-                const overlays = ["day", "gtadb,1"].includes(tileSet) ? [0] : {4: [0], 5: [0], 6: [0, 1]}[v]
+                const overlays = ["day", "satellite,1", "gtadb,1"].includes(tileSet) ? [0] : {4: [0], 5: [0], 6: [0, 1]}[v]
                 self.tiles[v][tileSet] = {}
                 self.tilePaths[v][tileSet] = {}
                 overlays.forEach(function(overlay) {
@@ -1000,7 +1011,7 @@ gtadb.Maps = function(options) {
         const minTy = Math.floor(-offsetY / tileSize)
         const maxTy = Math.ceil((self.canvas.height - offsetY) / tileSize)
 
-        const overlays = ["day", "gtadb,1"].includes(self.tileSet) ? 0 : {4: 0, 5: 0, 6: self.tileOverlays}[self.v]
+        const overlays = ["day", "satellite,1", "gtadb,1"].includes(self.tileSet) ? 0 : {4: 0, 5: 0, 6: self.tileOverlays}[self.v]
         const tiles = self.tiles[self.v][self.tileSet][overlays]
         const tilePaths = self.tilePaths[self.v][self.tileSet][overlays]
 
