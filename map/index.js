@@ -941,8 +941,9 @@ gtadb.Map = function() {
             <tr><td>V</td><td>Switch game version (GTA IV/V/VI)</td></tr>
             <tr><td>G</td><td>Switch map mode (GTA/Google Maps)</td></tr>
             <tr><td>⇧ D</td><td>Switch map view (2D/3D)</td></tr>
-            <tr><td>T</td><td>Switch tile set (GTA) or map type (Google Maps)</td></tr>
-            <tr><td>⇧ T</td><td>Toggle overlays (GTA VI)</td></tr>
+            <tr><td>T</td><td>Cycle through tile sets (GTA) or map types (Google Maps)</td></tr>
+            <tr><td>⇧ T</td><td>Cycle in reverse order</td></tr>
+            <tr><td>O</td><td>Toggle overlays (GTA VI)</td></tr>
             <tr><td>ESC</td><td>Exit StreetView</td></tr>
             <tr><td>&nbsp;</td><td>&nbsp;</td></tr>
             <tr><td>F</td><td>Find</td></tr>
@@ -2044,22 +2045,7 @@ gtadb.Map = function() {
                 }
             } else if (e.key == "h") {
                 self.toggleUI()
-            } else if (e.key == "t") {
-                e.preventDefault()
-                if (self.mapMode == "gta") {
-                    const key = "gta" + self.v
-                    const tileSets = self.v == 6 ? self.getAvailableTileSets() : self.defaults[key].tileSets
-                    self[key].tileSet = tileSets[(tileSets.indexOf(self[key].tileSet) + 1) % tileSets.length]
-                    self.tileSet = self[key].tileSet
-                    self.setUserSettings()
-                    self.maps.set({
-                        tileSet: self.tileSet,
-                    })
-                } else {
-                    const mapTypes = self.defaults.googlemaps.mapTypes
-                    self.setMapType(mapTypes[(mapTypes.indexOf(self.googlemaps.mapType) + 1) % mapTypes.length])
-                }
-            } else if (e.key == "T") {
+            } else if (e.key == "o") {
                 if (self.mapMode == "gta") {
                     self.tileOverlays = 1 - self.tileOverlays
                     self.setUserSettings()
@@ -2068,6 +2054,22 @@ gtadb.Map = function() {
                             tileOverlays: self.tileOverlays,
                         })
                     }
+                }
+            } else if (e.key == "t" || e.key == "T") {
+                e.preventDefault()
+                const direction = e.key == "T" ? -1 : 1
+                if (self.mapMode == "gta") {
+                    const key = "gta" + self.v
+                    const tileSets = self.v == 6 ? self.getAvailableTileSets() : self.defaults[key].tileSets
+                    self[key].tileSet = tileSets[(tileSets.indexOf(self[key].tileSet) + direction + tileSets.length) % tileSets.length]
+                    self.tileSet = self[key].tileSet
+                    self.setUserSettings()
+                    self.maps.set({
+                        tileSet: self.tileSet,
+                    })
+                } else {
+                    const mapTypes = self.defaults.googlemaps.mapTypes
+                    self.setMapType(mapTypes[(mapTypes.indexOf(self.googlemaps.mapType) + direction + mapTypes.length) % mapTypes.length])
                 }
             } else if (e.key == "v") {
                 self.setGameVersion(self.v == 6 ? 4 : self.v + 1)
