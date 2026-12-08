@@ -932,38 +932,48 @@ gtadb.Maps = function(options) {
         }
     }
 
+    let markerFrame = null // fixme: ugly
+
     self.renderMarkers = function() {
-        const left = -16
-        const right = self.canvas.width + 16
-        const top = -24
-        const bottom = self.canvas.height + 24
-        const mppx = self.getMppx()
-        const minX = self.x - mppx * self.canvas.width / 2
-        const maxY = self.y + mppx * self.canvas.height / 2
-        self.currentLandmarks.forEach(function(landmark) {
-            if (landmark.igCoordinates === null) {
-                return
-            }
-            const markerElement = self.markers[landmark.id]
-            const [x, y] = landmark.igCoordinates
-            const screenX = (x - minX) / mppx
-            const screenY = (maxY - y) / mppx
-            if (screenX >= left && screenX <= right && screenY >= top && screenY <= bottom) {
-                const markerLeft = screenX + "px"
-                const markerTop = screenY + "px"
-                if (markerElement.style.left != markerLeft) {
-                    markerElement.style.left = markerLeft
-                }
-                if (markerElement.style.top != markerTop) {
-                    markerElement.style.top = markerTop
-                }
-                if (markerElement.style.display != "block") {
-                    markerElement.style.display = "block"
-                }
-            } else if (markerElement.style.display != "none") {
-                markerElement.style.display = "none"
-            }
+        if (markerFrame !== null) return
+        markerFrame = requestAnimationFrame(function() {
+            markerFrame = null
+            drawMarkers()
         })
+        function drawMarkers() {
+            const left = -16
+            const right = self.canvas.width + 16
+            const top = -24
+            const bottom = self.canvas.height + 24
+            const mppx = self.getMppx()
+            const minX = self.x - mppx * self.canvas.width / 2
+            const maxY = self.y + mppx * self.canvas.height / 2
+            self.currentLandmarks.forEach(function(landmark) {
+                if (landmark.igCoordinates === null) {
+                    return
+                }
+                const markerElement = self.markers[landmark.id]
+                const [x, y] = landmark.igCoordinates
+                const screenX = (x - minX) / mppx
+                const screenY = (maxY - y) / mppx
+                if (screenX >= left && screenX <= right && screenY >= top && screenY <= bottom) {
+                    const markerLeft = screenX + "px"
+                    const markerTop = screenY + "px"
+                    if (markerElement.style.left != markerLeft) {
+                        markerElement.style.left = markerLeft
+                    }
+                    if (markerElement.style.top != markerTop) {
+                        markerElement.style.top = markerTop
+                    }
+                    if (markerElement.style.display != "block") {
+                        markerElement.style.display = "block"
+                    }
+                } else if (markerElement.style.display != "none") {
+                    markerElement.style.display = "none"
+                }
+            })
+        }
+
     }
 
     self.renderMap = function() {
