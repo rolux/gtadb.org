@@ -1694,13 +1694,6 @@ gtadb.Map = function() {
         }, {})
     }
 
-    self.updateGooglemapsMarkers = function() {
-        self.maps.set({
-            currentLandmarks: self.currentLandmarks,
-            selected: self.l,
-        })
-    }
-
     // Photo Dialog ////////////////////////////////////////////////////////////////////////////////
 
     self.openPhotoDialog = function(landmark, selected) {
@@ -1836,7 +1829,6 @@ gtadb.Map = function() {
             self.l = null
         }
         self.renderMarkers()
-        self.updateGooglemapsMarkers()
         self.sortLandmarks(self.sort) // update indexById 
         self.renderList()
         self.renderStatus()
