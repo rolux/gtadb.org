@@ -891,9 +891,6 @@ gtadb.Maps = function(options) {
         const dy = self.targetY - self.y
         const dz = self.targetZ - self.z
         const easeAmount = immediate ? 1 : self.easeAmount
-        self.x += easeAmount * dx
-        self.y += easeAmount * dy
-        self.z += easeAmount * dz
         const done = immediate || (
             Math.abs(dx) <= 0.1 &&
             Math.abs(dy) <= 0.1 &&
@@ -928,7 +925,9 @@ gtadb.Maps = function(options) {
             }))
         }
         if (!done) {
-            self.animate()
+            requestAnimationFrame(function() {
+                self.animate()
+            })
         }
     }
 
