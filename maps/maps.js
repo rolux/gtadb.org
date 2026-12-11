@@ -191,7 +191,7 @@ gtadb.Maps = function(options) {
         panAmount: 0.025,
         wheelAmount: 0.005,
         zoomAmount: 0.025,
-        easeAmount: 0.2,
+        easeAmount: 0.4,
         landmarks: [],
         landmarksById: {},
         currentLandmarks: [],
