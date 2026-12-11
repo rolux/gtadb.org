@@ -7,7 +7,7 @@
     const TILES = {
         4: {original: "Original", elevation: "Elevation"},
         5: {satellite: "Satellite", hybrid: "Hybrid", terrain: "Terrain", roadmap: "Roadmap", radar: "Radar"},
-        6: {"yanis,18": "Yanis v18", "yanis,15": "Yanis v15", "dupzor,51": "DupZor"}
+        6: {"dupzor,51": "DupZor V51", "yanis,15": "Yanis V15", "yanis,18": "Yanis V18", day: "Day", "satellite,1": "Satellite V1", "gtadb,1": "GTADB V1"}
     };
     const DEFAULTS = {4: {x: 0, y: 0, z: 1}, 5: {x: -4000, y: 2000, z: 1}, 6: {x: -4000, y: 2000, z: 1}};
     const nextId = records => {
@@ -1381,6 +1381,7 @@
             activeCollectionId = saved.activeCollectionId;
             if ([4,5,6].includes(saved.game)) game = saved.game;
         } catch { /* Start with defaults when browser preferences cannot be read. */ }
+        if (preferences.tiles[6] !== "satellite,1") delete TILES[6]["satellite,1"];
         await repository.open();
         collections = await repository.all();
         collection = collections.find(item => item.id === activeCollectionId) || collections[0];
