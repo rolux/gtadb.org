@@ -1875,7 +1875,7 @@ gtadb.Map = function() {
                     if (self.landmarksById[last].igCoordinates) {
                         lx = self.landmarksById[last].igCoordinates[0]
                         ly = self.landmarksById[last].igCoordinates[1]
-                        lz = 5
+                        lz = 7
                     } else {
                         lx = self.x
                         ly = self.y
@@ -1890,7 +1890,7 @@ gtadb.Map = function() {
                         if (landmarks[0].igCoordinates) {
                             lx = landmarks[0].igCoordinates[0]
                             ly = landmarks[0].igCoordinates[1]
-                            lz = 5
+                            lz = 7
                         } else {
                             lx = self.x
                             ly = self.y
