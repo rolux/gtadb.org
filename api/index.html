@@ -19,114 +19,349 @@
         </div>
         <div id="main">
             <h2>Overview</h2>
-            <p><b>api.gtadb.org</b> provides a suite of map and geo service APIs for GTA IV, V and VI.</p>
-            <p>Plain HTTP/GET unless otherwise stated.</p>
+            <p><b>api.gtadb.org</b> provides a suite of map and geo service APIs for GTA VI.</p>
+            <p>The implementation follows Google's Maps APIs, with in-game xy (meters, x east, y north) instead of latlng. Everything is computed by <a href="https://github.com/rolux/gtageolib">gtageolib</a>, which you can also use directly in JavaScript or Python.</p>
+            <p>Plain HTTP/GET unless otherwise stated. Responses are JSON.</p>
             <p>Current status: experimental.</p>
+            <h2>Requests</h2>
+            <p>Every request takes these parameters:</p>
+            <p><pre><code>v       API version: 1
+gta     game: 6 (the only one for now)
+pretty  1: indented JSON (default: compact)
+key     your API key (not checked yet)</code></pre></p>
+            <p>A point is written as <code>x,y</code>, several points as <code>x,y|x,y|...</code>. In responses, a point is <code>[x, y]</code>, and an area is <code>{"northeast": [x, y], "southwest": [x, y]}</code>.</p>
+            <p>An invalid request returns HTTP 400:</p>
+            <p><pre><code>{
+    "results": [],
+    "status": "INVALID_REQUEST",
+    "error_message": "Missing parameter: gta"
+}</code></pre></p>
+            <p>A valid request that finds nothing returns <code>"status": "ZERO_RESULTS"</code>.</p>
             <h2>GTADB Elevation API</h2>
-            <p>Get the elevation at a given point:</p>
-            <p><pre><code>https://api.gtadb.org/elevation?gta=6&x=-3778.98&amp;y=712.94&key=API_KEY</code></pre></p>
-            <p><pre><code class="language-json">{
+            <p>Get the elevation at a given point (here, the summit of Mount Kalaga):</p>
+            <p><pre><code>https://api.gtadb.org/elevation?v=1&amp;gta=6&amp;locations=-3429.7,6367.6&amp;key=API_KEY</code></pre></p>
+            <p><pre><code>{
     "results": [
         {
-            "elevation": 3.246,
-            "location": [-3778.98, 712.94]
+            "elevation": 402.52,
+            "location": [-3429.7, 6367.6],
+            "resolution": 10
         }
     ],
     "status": "OK"
 }</code></pre></p>
+            <p>Parameters: <code>locations</code> (one or more points; also <code>x</code> and <code>y</code> for a single point), or <code>path</code> and <code>samples</code> (that many evenly spaced points along the path, default 2).</p>
+            <p>Elevation is the ground surface in meters, interpolated on a 10-meter grid (<code>resolution</code>). Negative values are below sea level (the seafloor). Points outside the map return <code>null</code>.</p>
             <h2>GTADB Geocoding API</h2>
-            <p>Get structured geodata for a given query:</p>
-            <p><pre><code>https://api.gtadb.org/geocode?gta=6&address=lombank&key=API_KEY</code></pre></p>
-            <p>Get structured geodata for a given point:</p>
-            <p><pre><code>https://api.gtadb.org/geocode?gta=6&x=-700&y=1200&key=API_KEY</code></pre></p>
+            <p>Geocoding turns an address into a location (forward), reverse geocoding turns a location into an address.</p>
+            <p>Get the locations that match a given address:</p>
+            <p><pre><code>https://api.gtadb.org/geocode?v=1&amp;gta=6&amp;address=waffles&amp;key=API_KEY</code></pre></p>
             <p><pre><code>{
     "results": [
         {
             "address_components": [
-                    "long_name": "Jack of Hearts",
-                    "short_name": "Jack of Hearts",
-                    "types": ["establishment", "point of interest"]
-                },
-                {
-                    "long_name": "Miramar Drive",
-                    "short_name": "Miramar Dr",
-                    "types": ["route"]
-                },
-                {
-                    "long_name": "Crosstown",
-                    "short_name": "Crosstown",
-                    "types": ["neighborhood", "political"]
-                },
-                {
-                    "long_name": "Vice City",
-                    "short_name": "Vice City",
-                    "types": ["locality", "political"]
-                },
-                {
-                    "long_name": "Vice-Dale County",
-                    "short_name": "Vice-Dale County",
-                    "types": ["administrative_area_level_2", "political"]
-                },
-                {
-                    "long_name": "Leonida",
-                    "short_name": "LE",
-                    "types":["administrative_area_level_1", "political"]
-                },
-                {
-                    "long_name": "United States of America",
-                    "short_name": "USA",
-                    "types": ["country", "political"]
-                }
+                {"long_name": "Hank's Waffles", "short_name": "Hank's Waffles", "types": ["point_of_interest", "establishment"]},
+                {"long_name": "Gellhorn Avenue", "short_name": "Gellhorn Ave", "types": ["route"]},
+                {"long_name": "Port Gellhorn", "short_name": "Port Gellhorn", "types": ["locality", "political"]},
+                {"long_name": "35865", "short_name": "35865", "types": ["postal_code"]},
+                {"long_name": "Kelly County", "short_name": "Kelly County", "types": ["administrative_area_level_2", "political"]},
+                {"long_name": "Leonida", "short_name": "LE", "types": ["administrative_area_level_1", "political"]},
+                {"long_name": "United States of America", "short_name": "USA", "types": ["country", "political"]}
             ],
-            "formatted_address": "Jack of Hearts, Miramar Dr, Crosstown, Vice City, Vice-Dale County, LE, USA",
+            "formatted_address": "Hank's Waffles, Gellhorn Ave, Port Gellhorn, LE 35865, USA",
             "geometry": {
-                "bounds": {
-                    "northeast": [-585.939, 1294.937],
-                    "southwest": [-785.939, 1094.937]
-                },
-                "location": [-685.939, 1194.937]
+                "location": [-6187.592, 4527.265],
+                "location_type": "ROOFTOP",
+                "viewport": {"northeast": [-6162.592, 4552.265], "southwest": [-6212.592, 4502.265]},
+                "bounds": {"northeast": [-6162.592, 4552.265], "southwest": [-6212.592, 4502.265]}
             },
-            "gtadb_id": "L172"
+            "types": ["point_of_interest", "establishment"],
+            "place_id": "L310",
+            "irl_address": "536 Richard Jackson Blvd, Panama City Beach, FL 32407, USA"
+        },
+        {
+            "address_components": [
+                {"long_name": "Frank's Waffles", "short_name": "Frank's Waffles", "types": ["point_of_interest", "establishment"]},
+                {"long_name": "Southwest 5th Street", "short_name": "SW 5th St", "types": ["route"]},
+                {"long_name": "Tequesta", "short_name": "Tequesta", "types": ["sublocality_level_1", "sublocality", "political"]},
+                {"long_name": "Vice City", "short_name": "Vice City", "types": ["locality", "political"]},
+                {"long_name": "31805", "short_name": "31805", "types": ["postal_code"]},
+                {"long_name": "Vice-Dale County", "short_name": "Vice-Dale County", "types": ["administrative_area_level_2", "political"]},
+                {"long_name": "Leonida", "short_name": "LE", "types": ["administrative_area_level_1", "political"]},
+                {"long_name": "United States of America", "short_name": "USA", "types": ["country", "political"]}
+            ],
+            "formatted_address": "Frank's Waffles, SW 5th St, Tequesta, Vice City, LE 31805, USA",
+            "geometry": {
+                "location": [-1207.518, -1222.288],
+                "location_type": "ROOFTOP",
+                "viewport": {"northeast": [-1182.518, -1197.288], "southwest": [-1232.518, -1247.288]},
+                "bounds": {"northeast": [-1182.518, -1197.288], "southwest": [-1232.518, -1247.288]}
+            },
+            "types": ["point_of_interest", "establishment"],
+            "place_id": "L5809",
+            "irl_address": "26 SW 8th St, Miami, FL 33130, USA"
         }
     ],
     "status": "OK"
 }</code></pre></p>
-            <h2>GTADB Landmarks API</h2>
-            <p>Get all landmarks:</p>
-            <p><pre><code>https://api.gtadb.org/landmarks?gta=6&key=API_KEY</code></pre>
+            <p>Get the address of a given location, from the most specific result to the least specific one:</p>
+            <p><pre><code>https://api.gtadb.org/geocode?v=1&amp;gta=6&amp;location=-700,1200&amp;key=API_KEY</code></pre></p>
             <p><pre><code>{
+    "plus_code": {"global_code": "M15+H6U6"},
     "results": [
-        {"id": "L1", "ig_coordinates": [1409.401, 2803.214], "types": ["hotel"]},
-        {"id": "L2", "ig_coordinates": [1491.645, 2633.302], "types": ["residential"]},
-        {"id": "L3", "ig_coordinates": [1541.925, 2562.866], "types": ["hotel"]},
+        {
+            "address_components": [
+                {"long_name": "Jack of Hearts", "short_name": "Jack of Hearts", "types": ["point_of_interest", "establishment"]},
+                {"long_name": "Mirimar Drive", "short_name": "Mirimar Dr", "types": ["route"]},
+                {"long_name": "Crosstown", "short_name": "Crosstown", "types": ["sublocality_level_1", "sublocality", "political"]},
+                {"long_name": "Vice City", "short_name": "Vice City", "types": ["locality", "political"]},
+                {"long_name": "31442", "short_name": "31442", "types": ["postal_code"]},
+                {"long_name": "Vice-Dale County", "short_name": "Vice-Dale County", "types": ["administrative_area_level_2", "political"]},
+                {"long_name": "Leonida", "short_name": "LE", "types": ["administrative_area_level_1", "political"]},
+                {"long_name": "United States of America", "short_name": "USA", "types": ["country", "political"]}
+            ],
+            "formatted_address": "Jack of Hearts, Mirimar Dr, Crosstown, Vice City, LE 31442, USA",
+            "geometry": {
+                "location": [-684.348, 1200.108],
+                "location_type": "ROOFTOP",
+                "viewport": {"northeast": [-659.348, 1225.108], "southwest": [-709.348, 1175.108]}
+            },
+            "types": ["point_of_interest", "establishment"],
+            "place_id": "L172"
+        },
+        {
+            "address_components": [
+                {"long_name": "Crosstown", "short_name": "Crosstown", "types": ["sublocality_level_1", "sublocality", "political"]},
+                {"long_name": "Vice City", "short_name": "Vice City", "types": ["locality", "political"]},
+                {"long_name": "31442", "short_name": "31442", "types": ["postal_code"]},
+                {"long_name": "Vice-Dale County", "short_name": "Vice-Dale County", "types": ["administrative_area_level_2", "political"]},
+                {"long_name": "Leonida", "short_name": "LE", "types": ["administrative_area_level_1", "political"]},
+                {"long_name": "United States of America", "short_name": "USA", "types": ["country", "political"]}
+            ],
+            "formatted_address": "Crosstown, Vice City, LE 31442, USA",
+            "geometry": {
+                "location": [-700, 1200],
+                "location_type": "APPROXIMATE",
+                "bounds": {"northeast": [-427.23, 1737.89], "southwest": [-998.61, 556.5]},
+                "viewport": {"northeast": [-427.23, 1737.89], "southwest": [-998.61, 556.5]}
+            },
+            "types": ["sublocality_level_1", "sublocality", "political"]
+        },
         [...]
     ],
     "status": "OK"
 }</code></pre></p>
-            <p>Get data for a given landmark:</p>
-            <p><pre><code>https://api.gtadb.org/landmarks?gta=6&id=L25&key=API_KEY</code></pre>
+            <p>Parameters: <code>address</code> and <code>limit</code> (default 10), or <code>location</code> (also <code>x</code> and <code>y</code>).</p>
+            <p>Result types, from most to least specific:</p>
+            <p><pre><code>point_of_interest            landmark, building, natural feature, etc.
+premise                      named property: Gator Plaza
+route                        road: Catalan Blvd (long name: Catalan Boulevard)
+intersection                 corner: Thompson Ave &amp; Seaview Blvd
+natural_feature              water or land feature: Emerald River
+neighborhood                 Peacock Estates
+sublocality_level_1          district: Stockyard
+locality                     city: Port Gellhorn
+administrative_area_level_3  territory outside cities: Moreau
+postal_code                  30011 to 39975
+colloquial_area              Leonida Keys
+administrative_area_level_2  county: Mariana County
+administrative_area_level_1  state: Leonida (LE)
+country                      United States of America (USA)
+plus_code                    address component only: K8+Q13W9</code></pre></p>
+            <p>Plus codes divide the map into 26 &times; 26 cells of 1,000 meters (A&ndash;Z from west to east, 1&ndash;26 from south to north, meeting at 0, 0 between M and N and between 13 and 14), and each cell twice more in the same way.</p>
+            <h2>GTADB Maps JavaScript API</h2>
+            <p>Coming soon.</p>
+            <h2>GTADB Places API</h2>
+            <p>Places are businesses, residential homes, natural features, transit stops, ATMs, etc.</p>
+            <p>Get the details of a given place:</p>
+            <p><pre><code>https://api.gtadb.org/places/details?v=1&amp;gta=6&amp;id=L172&amp;key=API_KEY</code></pre></p>
             <p><pre><code>{
-    "results": [
+    "id": "L172",
+    "displayName": {"text": "Jack of Hearts"},
+    "formattedAddress": "Jack of Hearts, Mirimar Dr, Crosstown, Vice City, LE 31442, USA",
+    "addressComponents": [
+        {"longText": "Jack of Hearts", "shortText": "Jack of Hearts", "types": ["point_of_interest", "establishment"]},
+        {"longText": "Mirimar Drive", "shortText": "Mirimar Dr", "types": ["route"]},
+        {"longText": "Crosstown", "shortText": "Crosstown", "types": ["sublocality_level_1", "sublocality", "political"]},
+        {"longText": "Vice City", "shortText": "Vice City", "types": ["locality", "political"]},
+        {"longText": "31442", "shortText": "31442", "types": ["postal_code"]},
+        {"longText": "Vice-Dale County", "shortText": "Vice-Dale County", "types": ["administrative_area_level_2", "political"]},
+        {"longText": "Leonida", "shortText": "LE", "types": ["administrative_area_level_1", "political"]},
+        {"longText": "United States of America", "shortText": "USA", "types": ["country", "political"]}
+    ],
+    "location": [-684.348, 1200.108],
+    "viewport": {"northeast": [-659.348, 1225.108], "southwest": [-709.348, 1175.108]},
+    "plusCode": {"globalCode": "M15+I6F6"},
+    "types": ["stripclub", "point_of_interest", "establishment"],
+    "primaryType": "stripclub",
+    "iconMaskBaseUri": "https://gtadb.org/gtageolib/images/places/stripclub",
+    "iconBackgroundColor": "#C0C0FF",
+    "photos": [
         {
-            "ig_address": "Dominion Hotel, Shore Dr, Ocean Beach, Vice Beach, Vice-Dale County, LE, USA",
-            "ig_coordinates": [2007.5, 907],
-            "ig_photo": "https://raw.githubusercontent.com/rolux/gtadb.org/main/map/photos/6/L25,ig.jpg",
-            "rl_address": "Cardozo South Beach, 1300 Ocean Dr, Miami Beach, FL 33139, USA",
-            "rl_coordinates": [25.7842292, -80.1302691],
-            "rl_photo": "https://raw.githubusercontent.com/rolux/gtadb.org/main/map/photos/6/L25,rl.jpg",
-            "types": ["hotel"]
+            "name": "places/L172/photos/ig",
+            "widthPx": 3840,
+            "heightPx": 2160,
+            "authorAttributions": [{"displayName": "gtadb.org (CC BY 4.0)", "uri": "https://gtadb.org"}]
+        }
+    ],
+    "realLife": {
+        "formattedAddress": "120 NE 19th Terrace, Miami, FL 33132, USA",
+        "location": {"latitude": 25.7953454, "longitude": -80.192725},
+        "photos": [
+            {
+                "name": "places/L172/photos/rl",
+                "widthPx": 528,
+                "heightPx": 813,
+                "authorAttributions": [{"displayName": "gtadb.org (CC BY 4.0)", "uri": "https://gtadb.org"}]
+            }
+        ]
+    }
+}</code></pre></p>
+            <p>Get suggestions for a given input (autocomplete) &mdash; places, and also roads, areas, water and postal codes; a plus code decodes to its cell:</p>
+            <p><pre><code>https://api.gtadb.org/places/autocomplete?v=1&amp;gta=6&amp;input=one&amp;limit=3&amp;key=API_KEY</code></pre></p>
+            <p><pre><code>{
+    "suggestions": [
+        {
+            "placePrediction": {
+                "placeId": "L5129",
+                "text": {"text": "One Stop Liquor, Barlow St, Ocean Beach, Vice Beach"},
+                "structuredFormat": {"mainText": {"text": "One Stop Liquor"}, "secondaryText": {"text": "Barlow St, Ocean Beach, Vice Beach"}},
+                "types": ["liquor", "point_of_interest", "establishment"],
+                "location": [1781.174, 1392.026],
+                "viewport": {"northeast": [1806.174, 1417.026], "southwest": [1756.174, 1367.026]},
+                "iconMaskBaseUri": "https://gtadb.org/gtageolib/images/places/liquor",
+                "iconBackgroundColor": "#C0C0FF"
+            }
+        },
+        {
+            "placePrediction": {
+                "placeId": "L6165",
+                "text": {"text": "One Stop Liquor, Sunbelt Hwy, Key Lento"},
+                "structuredFormat": {"mainText": {"text": "One Stop Liquor"}, "secondaryText": {"text": "Sunbelt Hwy, Key Lento"}},
+                "types": ["liquor", "point_of_interest", "establishment"],
+                "location": [-3094.566, -6517.58],
+                "viewport": {"northeast": [-3069.566, -6492.58], "southwest": [-3119.566, -6542.58]},
+                "iconMaskBaseUri": "https://gtadb.org/gtageolib/images/places/liquor",
+                "iconBackgroundColor": "#C0C0FF"
+            }
+        },
+        {
+            "placePrediction": {
+                "placeId": "L236",
+                "text": {"text": "One Stracathro Tower, Catalan Blvd, Tequesta, Vice City"},
+                "structuredFormat": {
+                    "mainText": {"text": "One Stracathro Tower"},
+                    "secondaryText": {"text": "Catalan Blvd, Tequesta, Vice City"}
+                },
+                "types": ["hotel", "point_of_interest", "establishment"],
+                "location": [-837.901, -1298.062],
+                "viewport": {"northeast": [-812.901, -1273.062], "southwest": [-862.901, -1323.062]},
+                "iconMaskBaseUri": "https://gtadb.org/gtageolib/images/places/hotel",
+                "iconBackgroundColor": "#FFC0C0"
+            }
         }
     ],
     "status": "OK"
 }</code></pre></p>
-            <h2>GTADB Maps JavaScript API</h2>
-            <p>Coming soon.</p>
-            <h2>GTADB Static Maps API</h2>
-            <p>Get a static map image with a given center (in world coordinates), size (in pixels) and scale (in pixels per meter):</p>
-            <p><pre><code>https://api.gtadb.org/staticmap?gta=6&x=0&y=0&w=1000&h=1000&scale=0.5&key=API_KEY</code></pre></p>
-            <p><img src="images/staticmap.jpg"></p>
+            <p>Get the categories that start with a given query (all categories for an empty query), with their icons and number of places:</p>
+            <p><pre><code>https://api.gtadb.org/places/categories?v=1&amp;gta=6&amp;query=ba&amp;key=API_KEY</code></pre></p>
+            <p>Get the photo of a place (<code>ig</code> in-game, <code>rl</code> real life):</p>
+            <p><pre><code>https://api.gtadb.org/places/photo?v=1&amp;gta=6&amp;name=places/L172/photos/ig&amp;key=API_KEY</code></pre></p>
             <h2>GTADB Routes API</h2>
-            <p>Coming soon.</p>
+            <p>Get a route between two points (here, from Jason's House in Key Lento to the Starlet Motel in North Gellhorn):</p>
+            <p><pre><code>https://api.gtadb.org/routes?v=1&amp;gta=6&amp;origin=-2351.5,-5530&amp;destination=-5366.4,3479.7&amp;travelMode=DRIVE&amp;key=API_KEY</code></pre></p>
+            <p><pre><code>{
+    "routes": [
+        {
+            "legs": [
+                {
+                    "steps": [
+                        {
+                            "distanceMeters": 21,
+                            "staticDuration": "11.7s",
+                            "polyline": {"points": [[-2351.5, -5530], ..., [-2345.1, -5545.59]]},
+                            "startLocation": [-2351.5, -5530],
+                            "endLocation": [-2345.1, -5545.59],
+                            "travelMode": "WALK",
+                            "startTime": "2026-12-18T12:02:53.744Z",
+                            "endTime": "2026-12-18T12:03:05.453Z"
+                        },
+                        {
+                            "distanceMeters": 36,
+                            "staticDuration": "8.1s",
+                            "polyline": {"points": [[-2345.1, -5545.59], ..., [-2309.16, -5548.1]]},
+                            "startLocation": [-2345.1, -5545.59],
+                            "endLocation": [-2309.16, -5548.1],
+                            "travelMode": "DRIVE",
+                            "startTime": "2026-12-18T12:03:05.453Z",
+                            "endTime": "2026-12-18T12:03:13.524Z"
+                        },
+                        {
+                            "distanceMeters": 299,
+                            "staticDuration": "24.3s",
+                            "polyline": {"points": [[-2309.16, -5548.1], ..., [-2175.24, -5301.2]]},
+                            "startLocation": [-2309.16, -5548.1],
+                            "endLocation": [-2175.24, -5301.2],
+                            "travelMode": "DRIVE",
+                            "startTime": "2026-12-18T12:03:13.524Z",
+                            "endTime": "2026-12-18T12:03:37.782Z",
+                            "streetName": "Peach Palm Dr"
+                        },
+                        [...],
+                        {
+                            "distanceMeters": 28,
+                            "staticDuration": "15.8s",
+                            "polyline": {"points": [[-5342.95, 3472.4], ..., [-5366.4, 3479.7]]},
+                            "startLocation": [-5342.95, 3472.4],
+                            "endLocation": [-5366.4, 3479.7],
+                            "travelMode": "WALK",
+                            "startTime": "2026-12-18T12:11:47.521Z",
+                            "endTime": "2026-12-18T12:12:03.324Z"
+                        }
+                    ],
+                    "distanceMeters": 13060,
+                    "duration": "549.6s",
+                    "startLocation": [-2351.5, -5530],
+                    "endLocation": [-5366.4, 3479.7],
+                    "startTime": "2026-12-18T12:02:53.744Z",
+                    "endTime": "2026-12-18T12:12:03.324Z",
+                    "polyline": {"points": [[-2351.5, -5530], ..., [-5366.4, 3479.7]]}
+                }
+            ],
+            "distanceMeters": 13060,
+            "duration": "549.6s",
+            "polyline": {"points": [[-2351.5, -5530], ..., [-5366.4, 3479.7]]},
+            "viewport": {"low": [-5366.4, -5554.51], "high": [-1429.44, 3521.69]},
+            "startTime": "2026-12-18T12:02:53.744Z",
+            "endTime": "2026-12-18T12:12:03.324Z",
+            "timeType": "real"
+        }
+    ],
+    "status": "OK"
+}</code></pre></p>
+            <p>Parameters:</p>
+            <p><pre><code>origin              x,y
+destination         x,y
+intermediates       x,y|x,y|... (stops along the way)
+travelMode          DRIVE (default), WALK or TRANSIT
+allowedTravelModes  for TRANSIT: BUS, RAIL, SUBWAY, TRAIN, FERRY (comma-separated, default all)
+avoidFerries        1: no ferries
+departureTime       milliseconds or ISO 8601 (default: now)
+timeType            real (default) or game: durations and times in real-life or in-game time</code></pre></p>
+            <p>The same request can also be sent as HTTP/POST with a JSON body, as in Google's Routes API (<code>transitPreferences.allowedTravelModes</code>, <code>routeModifiers.avoidFerries</code>).</p>
+            <p>A route has one leg per stop, and a leg has one step per stretch of road or ride. Steps are <code>DRIVE</code>, <code>WALK</code>, <code>SWIM</code> or <code>TRANSIT</code>; transit steps have <code>transitDetails</code> (line, stops, departure and arrival). Waiting for a bus or train shows as the gap between one step's <code>endTime</code> and the next one's <code>startTime</code>. Polylines are lists of points (shortened above).</p>
+            <p>In-game time is based on the Leonida Mean Minute, which corresponds to 5 seconds of real-life time.</p>
+            <h2>GTADB Static Maps API</h2>
+            <p>Get a map image with a given center, zoom level, size and map type (here, 2 &times; 2 kilometers of Key Lento at 2 meters per pixel):</p>
+            <p><pre><code>https://api.gtadb.org/staticmap?v=1&amp;gta=6&amp;center=-2600,-6000&amp;zoom=4&amp;size=1000x1000&amp;maptype=satellite&amp;key=API_KEY</code></pre></p>
+            <p><img src="images/staticmap.jpg"></p>
+            <p>Parameters:</p>
+            <p><pre><code>center   x,y, or an address
+zoom     0 to 6: 0 is 32 meters per pixel, each level halves it (5: 1 meter, 6: 0.5 meters)
+size     width x height in pixels, at most 3840x2160 (default 640x640)
+maptype  roadmap (default) or satellite
+format   jpg (default) or png
+markers  icon:&lt;category&gt;|x,y|x,y, place:&lt;id&gt;, or color:&lt;rrggbb&gt;|x,y (repeatable)</code></pre></p>
             <h2>Authentication</h2>
             <p>Currently none.</p>
             <h2>Rate limits</h2>

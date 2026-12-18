@@ -149,10 +149,10 @@ def place_details():
     return respond(place)
 
 
-@app.route("/places/search")
-def place_search():
-    """Text Search and Autocomplete: query=..., limit=."""
-    return respond({"results": GEO.search(param("query", required=True), param("limit", int, 10)), "status": "OK"})
+@app.route("/places/autocomplete")
+def place_autocomplete():
+    """Autocomplete (New): input=..., limit=. Places, and also roads, areas, water and postal codes."""
+    return respond({**GEO.autocomplete(param("input", required=True), param("limit", int, 10)), "status": "OK"})
 
 
 @app.route("/places/categories")
