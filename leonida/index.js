@@ -1,0 +1,1650 @@
+(function() {
+    "use strict";
+
+    const NS = "http://www.w3.org/2000/svg";
+    const MAP_METERS = 32768;
+    const DEFAULT_VIEW = {x: -4000, y: 2000, z: 1};
+    const STYLE_OPTIONS = {Terrain: "day", Satellite: "satellite,1"};
+    const MARKER_COLOR = "ff00ff";
+    const SELECTED_COLOR = "0080ff";
+    // gtageolib (gtadb.org/gtageolib): geocoding, search, places, categories, icons; routing and static
+    // map previews come from the API (api.gtadb.org, or the local one at port 8081)
+    const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+    const API = LOCAL ? "http://127.0.0.1:8081" : "https://api.gtadb.org";
+    // locally (Leonida served from its own folder, tiles at /tiles): a link leonida/_gtageolib to the clone
+    // (the leading _ keeps it out of upload-leonida.sh)
+    const GEOLIB = LOCAL ? "/_gtageolib/" : "https://gtadb.org/gtageolib/";
+    const ICONS = GEOLIB + "images/places/";
+    // icons with a black symbol that turns white when selected (the store icons)
+    const RECOLOR = new Set(["bar", "bargain", "beer", "carwash", "casual", "convenience", "deli", "electronics",
+        "fastfood", "fleamarket", "flowers", "food", "formal", "gas", "gunrange", "guns", "hair", "ice", "jewels",
+        "juice", "liquor", "loans", "modshop", "pawn", "paynspray", "shoes", "snacks", "souvenirs", "sportswear",
+        "streetfood", "tattoos", "thrift"]);
+    const VEHICLE_MODE = {BUS: "bus", RAIL: "train", SUBWAY: "metro", FERRY: "ferry"};
+    const elements = Object.fromEntries([
+        "selectedPlaceMarkers", "categoryMarkers", "categoryPlaces", "categorySearch", "categoryInput", "categoryCount", "categoryResults", "categoryClearButton", "addStopButton", "clearButton", "closePhotoButton", "coordinateLine", "directions", "directionsButton", "expandedPhoto", "itinerary",
+        "locationLine", "nextPhotoButton", "notice", "panelContent", "panelHeader", "photoAddress", "photoName",
+        "photoViewer", "alternatePhotoButton", "alternatePhoto", "preferences",
+        "preferencesButton", "previousPhotoButton",
+        "reverseButton", "routeDots",
+        "routeImages", "routeOverlay", "routeSegments", "routeStatus", "searchClearButton", "searchInput", "searchResults",
+        "searchView", "selectionAddress", "selectionCard", "selectionImage", "selectionName", "waypointFields",
+    ].map(id => [id, document.getElementById(id)]));
+    const transportButtons = document.querySelectorAll(".transport-modes button");
+    const state = {
+        geo: null, category: null, categoryMarkers: [], placeMarkers: [], circlePlaces: new Set(),
+        activeWaypoint: null, dimension: "2d", hover: null, map: null, markerPlaces: [], markerSelectedAt: 0, request: 0,
+        route: null, routePlaces: [], pendingRoutePlaces: [], routing: false, selected: null, selectedWaypoint: null,
+        syncedDimension: null, syncedRoute: null, waypoints: [],
+        geoReady: false, pointerInPanel: false, mapPointerStart: null, preferencesOpen: false,
+        preferences: {buildings: "wireframes", view: "2d", showBuildings: "on", style: "Terrain", distance: "miles", duration: "real-life", car: true, bus: false, metro: false, train: false, ...DEFAULT_VIEW},
+        selectedStep: null,
+        syncedSelectedStep: null,
+    };
+
+    function formatUnit(value, unit, plural = `${unit}s`) {
+        const name = value === 1 ? unit : plural;
+        return `${value.toLocaleString("en-US")}\u00a0${name}`;
+    }
+
+    function formatDistance(meters) {
+        if (state.preferences.distance === "miles") {
+            const feet = meters * 3.28084;
+            const miles = feet / 5280;
+            return miles >= 0.1 ? formatUnit(Number(miles.toFixed(1)), "mile")
+                : formatUnit(Math.round(feet), "foot", "feet");
+        }
+        return formatUnit(Math.round(meters), "meter");
+    }
+
+    function formatDuration(seconds) {
+        const rounded = Math.max(1, Math.round(seconds * (state.preferences.duration === "in-game" ? 12 : 1)));
+        const hours = Math.floor(rounded / 3600);
+        const minutes = Math.floor(rounded % 3600 / 60);
+        const remainder = rounded % 60;
+        return [
+            hours ? formatUnit(hours, "hour") : "",
+            minutes ? formatUnit(minutes, "minute") : "",
+            remainder ? formatUnit(remainder, "second") : "",
+        ].filter(Boolean).join(" ");
+    }
+
+    function normalize(value) {
+        return value.normalize("NFKD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+    }
+
+    function displayPlace(place) {
+        return place ? place.label : "";
+    }
+
+    function staticMapUrl(place) {
+        let [x, y] = place.point;
+        let zoom = place.kind === "point_of_interest" ? 4 : 5;
+        if (place.bounds && place.kind !== "point_of_interest" && place.kind !== "point") {
+            const [minimumX, minimumY, maximumX, maximumY] = place.bounds;
+            const width = Math.max(1, maximumX - minimumX);
+            const height = Math.max(1, maximumY - minimumY);
+            x = (minimumX + maximumX) / 2;
+            y = (minimumY + maximumY) / 2;
+            const scale = Math.min(768 * 0.9 / width, 432 * 0.9 / height);   // pixels per meter
+            zoom = Math.max(0, Math.min(5, Math.floor(5 + Math.log2(scale))));
+        }
+        const parameters = new URLSearchParams({
+            v: "1", gta: "6", center: `${x.toFixed(2)},${y.toFixed(2)}`, zoom, size: "768x432",
+        });
+        return `${API}/staticmap?${parameters}`;
+    }
+
+    // a landmark or a place (ATM, charger, bus stop) by its id (L172, G3935515280)
+    function placeFromId(id) {
+        const details = state.geo.place(id);
+        if (!details) return null;
+        const name = details.displayName.text;
+        const photos = [...details.photos, ...(details.realLife?.photos || [])]
+            .map(photo => state.geo.photoUrl(photo.name));
+        // label: the full address (search field, card); rest: the address after the name (category list);
+        // address: the real-life address (the line below)
+        const label = details.formattedAddress || name;
+        return {
+            id, kind: "point_of_interest", name, label, point: details.location,
+            rest: label.startsWith(name + ", ") ? label.slice(name.length + 2) : "",
+            address: details.realLife?.formattedAddress || "", photos,
+        };
+    }
+
+    // what is at a point of the map: the landmark or place within 25 m, else the point with its address
+    function placeAt(point) {
+        const top = state.geo.geocode({location: point}).results[0];
+        if (top?.types[0] === "point_of_interest") {
+            const place = placeFromId(top.place_id);
+            if (place) return place;
+        }
+        return {
+            id: `point-${point[0].toFixed(2)}-${point[1].toFixed(2)}`, kind: "point",
+            name: top ? top.address_components[0].long_name : "Map point",
+            label: top ? top.formatted_address : "Map point", point, photos: [],
+        };
+    }
+
+    let photoOpener = null;
+    let photoMode = "game";
+
+    function routePhotoButtons() {
+        return [...elements.routeImages.querySelectorAll(".photo-thumbnail:enabled")];
+    }
+
+    function updatePhotoNavigation() {
+        const photos = routePhotoButtons();
+        const hidden = photos.length < 2 || !photos.includes(photoOpener);
+        elements.previousPhotoButton.hidden = hidden;
+        elements.nextPhotoButton.hidden = hidden;
+    }
+
+    function fitPhotoViewer() {
+        if (!elements.photoViewer.open) return;
+        const margin = parseFloat(getComputedStyle(document.getElementById("panel")).getPropertyValue("--panel-margin")) || 16;
+        const panel = document.getElementById("panel").getBoundingClientRect();
+        const mobile = window.matchMedia("(max-width: 700px)").matches;
+        const left = mobile ? margin : panel.right + margin;
+        const availableWidth = Math.max(1, window.innerWidth - left - margin);
+        const availableHeight = mobile ? panel.top - 2 * margin : window.innerHeight - 2 * margin;
+        const chrome = elements.photoViewer.scrollHeight - elements.expandedPhoto.offsetHeight;
+        const width = Math.min(availableWidth, Math.max(1, availableHeight - chrome) * 16 / 9);
+        elements.photoViewer.style.top = margin + "px";
+        elements.alternatePhotoButton.style.width = (elements.selectionImage.getBoundingClientRect().width || (panel.width - 32)) + "px";
+        elements.photoViewer.style.width = width + "px";
+        elements.photoViewer.style.left = (left + (availableWidth - width) / 2) + "px";
+    }
+
+    function updateAlternatePhoto() {
+        const model = photoOpener?.photoModel;
+        const available = Boolean(model?.game && model?.real);
+        elements.alternatePhotoButton.hidden = !available;
+        if (!available) {
+            elements.alternatePhoto.removeAttribute("src");
+            return;
+        }
+        const real = photoMode !== "real";
+        elements.alternatePhoto.src = real ? model.real : model.game;
+        elements.alternatePhotoButton.setAttribute("aria-label", real ? "Show real-life photo" : "Show in-game photo");
+        elements.alternatePhoto.alt = real ? "Real-life photo" : "In-game photo";
+    }
+
+    function togglePhoto() {
+        const model = photoOpener?.photoModel;
+        if (!elements.photoViewer.open || !model?.game || !model?.real) return;
+        photoMode = photoMode === "real" ? "game" : "real";
+        elements.expandedPhoto.src = photoMode === "real" ? model.real : model.game;
+        updateAlternatePhoto();
+    }
+
+    function openPhoto(button) {
+        const image = button.querySelector("img");
+        photoOpener = button;
+        elements.photoName.textContent = image.alt;
+        elements.photoName.title = image.alt;
+        elements.photoAddress.textContent = button.dataset.address;
+        elements.photoAddress.title = button.dataset.address;
+        elements.photoAddress.hidden = !button.dataset.address;
+        elements.expandedPhoto.alt = image.alt;
+        elements.expandedPhoto.src = image.src;
+        photoMode = image.src.includes(",rl.jpg") ? "real" : "game";
+        updateAlternatePhoto();
+        updatePhotoNavigation();
+        if (!elements.photoViewer.open) {
+            elements.photoViewer.show();
+            elements.closePhotoButton.focus();
+        }
+        fitPhotoViewer();
+    }
+
+    function closePhoto(restoreFocus = false) {
+        if (!elements.photoViewer.open) return;
+        elements.photoViewer.close();
+        elements.expandedPhoto.removeAttribute("src");
+        elements.alternatePhoto.removeAttribute("src");
+        if (restoreFocus && photoOpener?.isConnected) photoOpener.focus();
+        photoOpener = null;
+    }
+
+    function cyclePhoto(direction) {
+        const photos = routePhotoButtons();
+        const index = photos.indexOf(photoOpener);
+        if (index < 0 || photos.length < 2) return;
+        openPhoto(photos[(index + direction + photos.length) % photos.length]);
+    }
+
+    function loadPlaceImage(button, place, onFailure, openWhenLoaded = false) {
+        const image = button.querySelector("img");
+        const photos = [...new Set(place.photos || [])];
+        const sources = [...photos, staticMapUrl(place)];
+        button.dataset.placeId = place.id;
+        button.photoModel = {
+            game: photos.find(function(source) { return source.includes(",ig.jpg"); }),
+            real: photos.find(function(source) { return source.includes(",rl.jpg"); })
+        };
+        button.disabled = true;
+        button.setAttribute("aria-hidden", "true");
+        button.removeAttribute("aria-label");
+        button.onclick = null;
+        button.dataset.address = place.address || "";
+        image.alt = "";
+        const name = displayPlace(place);
+        let index = 0;
+        image.onload = () => {
+            const source = image.currentSrc;
+            if (!photos.includes(source)) {
+                if (openWhenLoaded && elements.photoViewer.open) closePhoto();
+                return;
+            }
+            image.alt = name;
+            button.disabled = false;
+            button.removeAttribute("aria-hidden");
+            button.setAttribute("aria-label", `Enlarge photo of ${name}`);
+            button.onclick = () => openPhoto(button);
+            if (elements.photoViewer.open && (openWhenLoaded || photoOpener === button)) openPhoto(button);
+            else if (elements.photoViewer.open) updatePhotoNavigation();
+        };
+        image.onerror = () => {
+            if (index < sources.length) {
+                image.src = sources[index++];
+            } else {
+                image.onerror = null;
+                image.removeAttribute("src");
+                onFailure?.(image);
+            }
+        };
+        image.onerror();
+    }
+
+    // Map adapter -------------------------------------------------------------------------------
+
+    function markerFor(record, index) {
+        return {
+            id: `leonida-${index}`, title: displayPlace(record.place),
+            color: record.waypointIndex !== null && record.waypointIndex === state.selectedWaypoint
+                ? SELECTED_COLOR : MARKER_COLOR,
+            igCoordinates: record.place.point,
+        };
+    }
+
+    function selectedBoardingPoint() {
+        const step = state.route?.steps[state.selectedStep];
+        return step?.mode === "wait" ? step.points[0] : null;
+    }
+
+    function updateMarkers(selectedWaypoint) {
+        if (selectedWaypoint !== undefined) state.selectedWaypoint = selectedWaypoint;
+        state.markerPlaces = state.routing
+            ? state.waypoints.map((place, waypointIndex) => ({place, waypointIndex})).filter(record => record.place)
+            : state.selected ? [{place: state.selected, waypointIndex: null}] : [];
+        updatePlaceMarkers();
+        const markers = state.markerPlaces.map(markerFor).filter(function(marker, index) {
+            return !iconMarkerFor(state.markerPlaces[index].place);
+        });
+        const markerIndex = state.selectedWaypoint === null ? -1
+            : state.markerPlaces.findIndex(record => record.waypointIndex === state.selectedWaypoint);
+        const boardingPoint = state.dimension === "3d" && selectedBoardingPoint();
+        if (boardingPoint) {
+            markers.push({id: "boarding-point", title: "", color: SELECTED_COLOR, igCoordinates: boardingPoint});
+        }
+        state.map.set({
+            landmarks: markers, currentLandmarks: markers,
+            selected: boardingPoint ? "boarding-point" : markers.some(function(marker) { return marker.id === `leonida-${markerIndex}`; }) ? `leonida-${markerIndex}` : null,
+        });
+        updateCategorySelection();
+        renderCategoryMarkers();
+        renderRouteOverlay();
+    }
+
+    function saveMapPosition() {
+        const {x, y, z} = state.map.get();
+        if (![x, y, z].every(Number.isFinite)) return;
+        const preferences = state.preferences;
+        if (x === preferences.x && y === preferences.y && z === preferences.z) return;
+        const position = {x, y, z};
+        Object.assign(preferences, position);
+        savePreferences(position);
+    }
+
+    function initializeMap() {
+        const {buildings, view, style, x, y, z} = state.preferences;
+        const tileSets = Object.values(STYLE_OPTIONS);
+        state.dimension = view;
+        state.map = gtadb.Maps({
+            buildings, clickToPan: false, focused: true, parentElement: document.body, v: 6, dimension: state.dimension,
+            mapMode: "gta", gta6: {x, y, z, tileSet: STYLE_OPTIONS[style], tileSets},
+        });
+        document.addEventListener("mousedown", function(event) {
+            const marker = event.target.closest?.(".marker");
+            if (state.routing || !marker?.dataset.id?.startsWith("leonida-")) return;
+            const record = state.markerPlaces[Number(marker.dataset.id.slice("leonida-".length))];
+            if (record && record.place.id === state.selected?.id) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }, true);
+        document.addEventListener("click", event => {
+            const marker = event.target.closest?.(".marker");
+            if (!marker || !state.routing) return;
+            const id = marker.dataset.id;
+            if (!id?.startsWith("leonida-")) return;
+            const record = state.markerPlaces[Number(id.slice("leonida-".length))];
+            if (!record || record.waypointIndex === null) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            state.markerSelectedAt = performance.now();
+            selectWaypoint(record.waypointIndex, event);
+        }, true);
+        state.map.addEventListener("mapmousemove", event => {
+            state.hover = event.detail;
+            scheduleHoverRender();
+        });
+        document.getElementById("markers").append(elements.categoryMarkers, elements.routeOverlay, elements.selectedPlaceMarkers);
+        elements.routeOverlay.addEventListener("mousedown", function(event) { event.stopPropagation(); });
+        state.map.addEventListener("mapchange", renderRouteOverlay);
+        state.map.addEventListener("maprender", scheduleCategoryMarkers);
+        state.map.addEventListener("mapchange", scheduleCategoryMarkers);
+        state.map.addEventListener("mapchangeend", () => {
+            saveMapPosition();
+            renderRouteOverlay();
+            scheduleCategoryMarkers();
+        });
+        window.addEventListener("pagehide", saveMapPosition);
+        state.map.addEventListener("pointerdown", event => {
+            state.mapPointerStart = [event.clientX, event.clientY];
+        });
+        state.map.addEventListener("click", event => {
+            const moved = !state.mapPointerStart || Math.hypot(
+                event.clientX - state.mapPointerStart[0],
+                event.clientY - state.mapPointerStart[1]
+            ) > 5;
+            state.mapPointerStart = null;
+            if (moved || event.target.closest?.(".marker") || performance.now() - state.markerSelectedAt < 300
+                || !state.hover?.plusCode) return;
+            useMapPlace(placeAt([state.hover.x, state.hover.y]));
+        });
+        state.map.addEventListener("select", event => {
+            const id = event.detail?.id;
+            if (id?.startsWith("leonida-")) {
+                if (performance.now() - state.markerSelectedAt < 300) return;
+                const record = state.markerPlaces[Number(id.slice("leonida-".length))];
+                if (!record) return;
+                if (state.routing && record.waypointIndex !== null) {
+                    state.markerSelectedAt = performance.now();
+                    selectWaypoint(record.waypointIndex, event.detail);
+                }
+                return;
+            }
+            if (!id && state.hover) useMapPlace(placeAt([state.hover.x, state.hover.y]));
+        });
+    }
+
+    function useMapPlace(place) {
+        if (!elements.notice.hidden) return;
+        if (state.preferencesOpen) {
+            state.preferencesOpen = false;
+            renderPreferences();
+        }
+        const mapPlace = {...place, fromMap: true};
+        if (!state.routing) {
+            if (state.selected) return clearSelection();
+            return selectPlace(mapPlace);
+        }
+        const empty = state.waypoints.findIndex(waypoint => !waypoint);
+        const index = state.activeWaypoint ?? (empty >= 0 ? empty : state.waypoints.length - 1);
+        if (state.waypoints[index]) return clearWaypoint(index);
+        setWaypoint(index, mapPlace);
+    }
+
+    // Search ------------------------------------------------------------------------------------
+
+    function categoryMatches(keyword) {
+        return state.geo.placesInCategory(keyword).map(function(point) {
+            return {place: placeFromId(point.id), icon: point.icon, enterable: point.enterable};
+        }).filter(function(match) { return match.place; });
+    }
+
+    function categorySuggestions(query, showAll = false) {
+        if (!query.trim() && !showAll) return [];
+        return state.geo.getCategories(query).map(function(category) {
+            return {type: "category", id: category.keyword, name: category.keyword,
+                detail: formatUnit(category.count, "location")};
+        });
+    }
+
+    function iconMarkerFor(place) {
+        return state.categoryMarkers.concat(state.placeMarkers).find(function(marker) {
+            return marker.place.id === place.id;
+        });
+    }
+
+    function updateCategorySelection() {
+        const places = state.routing ? state.waypoints.filter(Boolean) : state.selected ? [state.selected] : [];
+        for (const marker of state.categoryMarkers.concat(state.placeMarkers)) {
+            const selected = places.some(function(place) { return place.id === marker.place.id; });
+            marker.element.classList.toggle("selected", selected);
+            marker.element.setAttribute("aria-pressed", String(selected));
+            (selected ? elements.selectedPlaceMarkers : elements.categoryMarkers).appendChild(marker.element);
+        }
+        elements.categoryPlaces.hidden = !state.category || Boolean(state.selected)
+            || state.routing || state.preferencesOpen;
+        elements.searchView.hidden = state.preferencesOpen || state.routing || Boolean(state.category && !state.selected);
+    }
+
+    function useCategoryPlace(place) {
+        if (!state.routing) {
+            if (state.selected?.id === place.id) return;
+            state.markerSelectedAt = performance.now();
+            selectPlace(place);
+            return;
+        }
+        if (state.waypoints.some(function(waypoint) { return waypoint?.id === place.id; })) return;
+        const empty = state.waypoints.findIndex(function(waypoint) { return !waypoint; });
+        const index = state.activeWaypoint ?? (empty >= 0 ? empty : state.waypoints.length - 1);
+        state.markerSelectedAt = performance.now();
+        setWaypoint(index, place);
+    }
+
+    function compareCategoryAddresses(first, second) {
+        const parts = place => place.label.split(",")
+            .map(function(part) { return part.trim(); }).reverse();
+        const a = parts(first.place);
+        const b = parts(second.place);
+        for (let index = 0; index < Math.max(a.length, b.length); index++) {
+            const order = (a[index] || "").localeCompare(b[index] || "", "en", {numeric: true, sensitivity: "base"});
+            if (order) return order;
+        }
+        return first.place.id.localeCompare(second.place.id, "en", {numeric: true});
+    }
+
+    function renderCategoryPlaces() {
+        elements.categoryPlaces.replaceChildren();
+        for (const marker of state.categoryMarkers.slice().sort(compareCategoryAddresses)) {
+            const row = document.createElement("button");
+            row.type = "button";
+            row.className = "itinerary-line itinerary-endpoint";
+            const title = document.createElement("strong");
+            title.textContent = marker.place.name;
+            row.append(title, marker.place.rest ? ", " + marker.place.rest : "");
+            row.addEventListener("click", function() { centerOn(marker.place.point, 5); });
+            elements.categoryPlaces.appendChild(row);
+        }
+    }
+
+    function createPlaceMarker(place, definition) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "category-marker";
+        button.dataset.enterable = String(definition.enterable);
+        button.dataset.recolor = String(RECOLOR.has(definition.icon));
+        button.title = displayPlace(place);
+        button.setAttribute("aria-label", displayPlace(place));
+        const image = document.createElement("img");
+        image.src = ICONS + definition.icon + ".png";
+        image.alt = "";
+        image.draggable = false;
+        button.appendChild(image);
+        button.addEventListener("mousedown", function(event) { event.stopPropagation(); });
+        button.addEventListener("click", function(event) {
+            event.stopPropagation();
+            useCategoryPlace(place);
+        });
+        elements.categoryMarkers.appendChild(button);
+        return {element: button, point: place.point, place};
+    }
+
+    function iconDefinitionFor(place) {
+        const point = place.kind === "point_of_interest" && state.geo.pointById.get(place.id);
+        return point ? {icon: point.icon, enterable: point.enterable} : null;
+    }
+
+    function updatePlaceMarkers() {
+        for (const marker of state.placeMarkers) marker.element.remove();
+        state.placeMarkers = [];
+        for (const record of state.markerPlaces) {
+            if (state.circlePlaces.has(record.place.id) || state.categoryMarkers.some(function(marker) {
+                return marker.place.id === record.place.id;
+            }) || state.placeMarkers.some(function(marker) { return marker.place.id === record.place.id; })) continue;
+            const definition = iconDefinitionFor(record.place);
+            if (definition) state.placeMarkers.push(createPlaceMarker(record.place, definition));
+        }
+    }
+
+    function pointHasPlaceIcon(point) {
+        return state.markerPlaces.some(function(record) {
+            return iconMarkerFor(record.place) && Math.hypot(
+                record.place.point[0] - point[0], record.place.point[1] - point[1]
+            ) < 0.01;
+        });
+    }
+
+    function clearCategory() {
+        for (const record of state.markerPlaces) {
+            if (state.categoryMarkers.some(function(marker) { return marker.place.id === record.place.id; })) {
+                state.circlePlaces.add(record.place.id);
+            }
+        }
+        resetCategory();
+        updateMarkers();
+    }
+
+    function resetCategory() {
+        state.category = null;
+        for (const marker of state.categoryMarkers) marker.element.remove();
+        state.categoryMarkers = [];
+        elements.categoryMarkers.hidden = true;
+        elements.categorySearch.hidden = true;
+        elements.categoryInput.value = "";
+        elements.categoryCount.textContent = "";
+        elements.categoryResults.replaceChildren();
+        elements.categoryResults.hidden = true;
+        elements.categoryPlaces.replaceChildren();
+        elements.categoryPlaces.hidden = true;
+    }
+
+    function selectCategory(keyword) {
+        hideSearchResults();
+        resetCategory();
+        state.category = keyword;
+        elements.categoryInput.value = keyword;
+        elements.searchInput.value = displayPlace(state.selected);
+        elements.searchClearButton.hidden = !state.selected;
+        const matches = categoryMatches(keyword);
+        elements.categoryCount.textContent = formatUnit(matches.length, "location");
+        elements.categoryCount.hidden = false;
+        elements.categorySearch.hidden = state.preferencesOpen;
+        for (const match of matches) {
+            state.categoryMarkers.push(createPlaceMarker(match.place, match));
+        }
+        renderCategoryPlaces();
+        updateMarkers();
+        renderCategoryMarkers();
+    }
+
+    function renderCategoryMarkers() {
+        elements.categoryMarkers.hidden = !(state.categoryMarkers.length || state.placeMarkers.length);
+        elements.selectedPlaceMarkers.hidden = elements.categoryMarkers.hidden;
+        if (elements.categoryMarkers.hidden) return;
+        const parent = state.map.getOverlayElement();
+        const scale = 1 + Math.max(0, Math.min(9, state.map.get().z)) / 9;
+        const radius = 12 * scale;
+        for (const layer of [elements.categoryMarkers, elements.selectedPlaceMarkers]) {
+            if (layer.parentElement !== parent) parent.appendChild(layer);
+            layer.style.setProperty("--icon-scale", scale);
+        }
+        const markers = state.categoryMarkers.concat(state.placeMarkers);
+        const points = state.map.projectPoints(markers.map(function(marker) { return marker.point; }));
+        for (const [index, marker] of markers.entries()) {
+            if (!points[index]) {
+                marker.element.hidden = true;
+                continue;
+            }
+            const [x, y] = points[index];
+            marker.element.hidden = x < -radius || x > innerWidth + radius || y < -radius || y > innerHeight + radius;
+            if (!marker.element.hidden) {
+                marker.element.style.left = x + "px";
+                marker.element.style.top = y + "px";
+            }
+        }
+    }
+
+    let categoryFrame = null;
+    function scheduleCategoryMarkers() {
+        if (!(state.categoryMarkers.length || state.placeMarkers.length) || categoryFrame !== null) return;
+        categoryFrame = requestAnimationFrame(function() {
+            categoryFrame = null;
+            renderCategoryMarkers();
+        });
+    }
+
+    // a search result (gtageolib: {type, id, name, detail, point, bounds}) as a place
+    function placeFromSearch(item) {
+        if (item.type === "category") return {id: item.id, kind: "category", name: item.name};
+        if (item.type === "point_of_interest") {
+            const place = placeFromId(item.id);
+            if (place) return place;
+        }
+        return {
+            id: item.id, kind: item.type, name: item.name, point: item.point, bounds: item.bounds,
+            label: [item.name, item.detail].filter(Boolean).join(", "), photos: [],
+        };
+    }
+
+    function populateResults(query, container, onSelect, includeCategories = false) {
+        const items = [...(includeCategories ? categorySuggestions(query) : []),
+            ...(query.trim() ? state.geo.search(query.trim(), 10) : [])].slice(0, 10);
+        renderResults(items, container, onSelect);
+    }
+
+    function renderResults(items, container, onSelect) {
+        container.replaceChildren();
+        for (const item of items) {
+            const button = document.createElement("button");
+            button.className = "search-result";
+            button.type = "button";
+            const title = document.createElement("span");
+            // as on the card: the full address, and below it the real-life address (categories: the count)
+            const place = item.type === "category" ? null : placeFromSearch(item);
+            title.textContent = place ? displayPlace(place) : item.name;
+            const detail = document.createElement("small");
+            detail.textContent = place ? place.address || "" : item.detail || "";
+            button.append(title, detail);
+            button.addEventListener("click", () => onSelect(place || placeFromSearch(item)));
+            container.appendChild(button);
+        }
+        container.hidden = !items.length;
+    }
+
+    function hideSearchResults() {
+        document.querySelectorAll(".search-results").forEach(result => { result.hidden = true; });
+    }
+
+    function renderCategorySearch() {
+        renderResults(categorySuggestions(elements.categoryInput.value, true).slice(0, 10), elements.categoryResults, function(category) {
+            selectCategory(category.name);
+        });
+    }
+
+    function renderMainSearch() {
+        populateResults(elements.searchInput.value, elements.searchResults, place => {
+            elements.searchResults.hidden = true;
+            if (place.kind === "category") {
+                clearSelection();
+                return selectCategory(place.name);
+            }
+            elements.searchInput.value = displayPlace(place);
+            selectPlace(place, true);
+        }, true);
+    }
+
+    // Selection and directions ------------------------------------------------------------------
+
+    function selectPlace(place, pan = false) {
+        state.circlePlaces.delete(place.id);
+        const keepPhotoOpen = elements.photoViewer.open;
+        state.selectedWaypoint = null;
+        state.selected = place;
+        elements.searchInput.value = displayPlace(place);
+        elements.selectionName.textContent = displayPlace(place);
+        elements.selectionImage.hidden = false;
+        elements.selectionImage.classList.remove("empty");
+        loadPlaceImage(elements.selectionImage, place, () => {
+            elements.selectionImage.classList.add("empty");
+        }, keepPhotoOpen);
+        elements.selectionAddress.hidden = !place.address;
+        elements.selectionAddress.textContent = place.address || "";
+        elements.selectionCard.hidden = false;
+        elements.searchClearButton.hidden = false;
+        updateMarkers();
+        if (pan) state.map.set({x: place.point[0], y: place.point[1], z: 4});
+    }
+
+    function clearSelection() {
+        closePhoto();
+        state.selectedWaypoint = null;
+        state.selected = null;
+        elements.searchInput.value = "";
+        elements.routeImages.replaceChildren();
+        elements.routeImages.hidden = true;
+        elements.selectionImage.hidden = true;
+        elements.selectionAddress.textContent = "";
+        elements.selectionAddress.hidden = true;
+        elements.selectionCard.hidden = true;
+        elements.searchClearButton.hidden = true;
+        updateMarkers();
+    }
+
+    function beginDirections(focusIndex = 1) {
+        if (!state.selected) return;
+        state.routing = true;
+        if (state.pointerInPanel) renderHoverInfo();
+        state.waypoints = [state.selected, null];
+        state.selected = null;
+        state.activeWaypoint = 1;
+        elements.searchView.hidden = true;
+        elements.selectionCard.hidden = true;
+        elements.directions.hidden = false;
+        renderWaypointFields(focusIndex);
+        updateMarkers(null);
+        updateDirectionActions();
+        requestRoute();
+    }
+
+    function waypointPlaceholder(index) {
+        if (index === 0) return "Start";
+        if (index === state.waypoints.length - 1) return "Destination";
+        return "via";
+    }
+
+    function renderWaypointFields(focusIndex = null) {
+        elements.waypointFields.replaceChildren();
+        state.waypoints.forEach((place, index) => {
+            const field = document.createElement("div");
+            field.className = "waypoint-field";
+            const inputWrap = document.createElement("div");
+            inputWrap.className = "waypoint-input";
+            const input = document.createElement("input");
+            input.type = "search";
+            input.autocomplete = "off";
+            input.placeholder = waypointPlaceholder(index);
+            input.value = displayPlace(place);
+            input.setAttribute("aria-label", waypointPlaceholder(index));
+            const results = document.createElement("div");
+            results.className = "search-results";
+            results.hidden = true;
+            input.addEventListener("focus", () => { state.activeWaypoint = index; });
+            input.addEventListener("input", () => {
+                if (state.waypoints[index] && input.value !== displayPlace(state.waypoints[index])) {
+                    state.waypoints[index] = null;
+                    if (state.selectedWaypoint === index) state.selectedWaypoint = null;
+                    invalidateRoute();
+                    updateMarkers();
+                    updateDirectionActions();
+                }
+                populateResults(input.value, results, function(selected) {
+                    selectWaypointResult(index, selected);
+                }, true);
+            });
+            input.addEventListener("keydown", event => {
+                if (event.key === "Escape") results.hidden = true;
+            });
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "waypoint-control";
+            remove.setAttribute("aria-label", `Remove ${waypointPlaceholder(index)}`);
+            remove.textContent = "−";
+            remove.hidden = state.waypoints.length !== 3;
+            remove.addEventListener("click", () => removeWaypoint(index));
+            const insert = document.createElement("button");
+            insert.type = "button";
+            insert.className = "waypoint-control";
+            insert.setAttribute("aria-label", `Add destination after ${waypointPlaceholder(index)}`);
+            insert.textContent = "+";
+            insert.hidden = state.waypoints.length >= 3
+                || (state.waypoints.length === 2 && !state.waypoints[1]);
+            insert.addEventListener("click", () => insertWaypointAfter(index));
+            inputWrap.append(input, results);
+            field.append(inputWrap, remove, insert);
+            elements.waypointFields.appendChild(field);
+        });
+        if (focusIndex !== null) requestAnimationFrame(() => {
+            elements.waypointFields.querySelectorAll("input")[focusIndex]?.focus();
+        });
+        renderRouteImages();
+    }
+
+    function focusWaypoint(index) {
+        state.activeWaypoint = index;
+        elements.waypointFields.querySelectorAll("input")[index]?.focus();
+    }
+
+    function selectWaypointResult(index, place) {
+        if (place.kind === "category") {
+            state.waypoints[index] = null;
+            state.selectedWaypoint = null;
+            state.activeWaypoint = index;
+            hideSearchResults();
+            renderWaypointFields(index);
+            updateDirectionActions();
+            renderItinerary();
+            selectCategory(place.name);
+            return;
+        }
+        setWaypoint(index, place, true);
+    }
+
+    function setWaypoint(index, place, pan = false) {
+        state.circlePlaces.delete(place.id);
+        const preserveRoute = Boolean(state.route);
+        if (!preserveRoute) invalidateRoute();
+        state.waypoints[index] = place;
+        state.activeWaypoint = index;
+        state.selectedStep = null;
+        hideSearchResults();
+        renderWaypointFields();
+        updateMarkers(null);
+        updateDirectionActions();
+        if (pan) state.map.set({x: place.point[0], y: place.point[1], z: 4});
+        requestRoute();
+    }
+
+    function addStop() {
+        const insertAt = Math.max(1, state.waypoints.length - 1);
+        state.waypoints.splice(insertAt, 0, null);
+        renderWaypointFields(insertAt);
+        renderItinerary();
+        updateDirectionActions();
+    }
+
+    function insertWaypointAfter(index) {
+        if (state.waypoints.length >= 3 || (state.waypoints.length === 2 && !state.waypoints[1])) return;
+        state.waypoints.splice(index + 1, 0, null);
+        renderWaypointFields(index + 1);
+        renderItinerary();
+        updateMarkers();
+        updateDirectionActions();
+    }
+
+    function renderRouteImages() {
+        const previous = [...elements.routeImages.children];
+        const previousOpener = photoOpener;
+        const previousIndex = previous.indexOf(previousOpener);
+        const available = previous.slice();
+        const places = state.waypoints.filter(Boolean).slice(0, 3);
+        const slots = places.map(function(place) {
+            const index = available.findIndex(function(slot) { return slot.dataset.placeId === place.id; });
+            if (index >= 0) return available.splice(index, 1)[0];
+            const slot = document.createElement("button");
+            slot.type = "button";
+            slot.className = "photo-thumbnail route-image-slot";
+            const image = document.createElement("img");
+            image.alt = "";
+            slot.appendChild(image);
+            loadPlaceImage(slot, place, function(failedImage) { failedImage.remove(); });
+            return slot;
+        });
+        elements.routeImages.replaceChildren(...slots);
+        elements.routeImages.style.setProperty("--photos", Math.max(1, slots.length));
+        elements.routeImages.hidden = !slots.length;
+        if (!elements.photoViewer.open) return;
+        if (slots.includes(previousOpener)) {
+            updatePhotoNavigation();
+            return;
+        }
+        let next = slots.find(function(slot) { return slot.dataset.placeId === previousOpener?.dataset.placeId; });
+        for (let offset = 1; !next && offset < previous.length; offset++) {
+            const candidate = previous[(previousIndex - offset + previous.length) % previous.length];
+            if (slots.includes(candidate)) next = candidate;
+        }
+        next ||= slots[slots.length - 1];
+        if (!next) return closePhoto();
+        photoOpener = next;
+        if (!next.disabled) openPhoto(next);
+        else updatePhotoNavigation();
+    }
+
+    function removeWaypoint(index) {
+        const reroute = state.waypoints.length > 2;
+        if (reroute) state.waypoints.splice(index, 1);
+        else state.waypoints[index] = null;
+        state.selectedWaypoint = null;
+        if (!reroute) invalidateRoute();
+        renderWaypointFields(Math.min(index, state.waypoints.length - 1));
+        updateMarkers();
+        updateDirectionActions();
+        requestRoute();
+    }
+
+    function clearWaypoint(index) {
+        state.waypoints[index] = null;
+        state.selectedWaypoint = null;
+        state.activeWaypoint = index;
+        invalidateRoute();
+        renderWaypointFields(index);
+        updateMarkers();
+        updateDirectionActions();
+    }
+
+    function reverseDirections() {
+        if (state.selectedWaypoint !== null) {
+            state.selectedWaypoint = state.waypoints.length - 1 - state.selectedWaypoint;
+        }
+        state.waypoints.reverse();
+        invalidateRoute();
+        const emptyIndex = state.waypoints.findIndex(place => !place);
+        state.activeWaypoint = emptyIndex >= 0 ? emptyIndex : null;
+        renderWaypointFields(state.activeWaypoint);
+        updateMarkers();
+        updateDirectionActions();
+        requestRoute();
+    }
+
+    function clearDirections() {
+        closePhoto();
+        state.activeWaypoint = null;
+        invalidateRoute();
+        state.routing = false;
+        if (state.pointerInPanel) renderHoverInfo();
+        state.selected = null;
+        state.waypoints = [];
+        elements.directions.hidden = true;
+        elements.searchView.hidden = false;
+        elements.searchInput.value = "";
+        elements.routeStatus.textContent = "";
+        updateDirectionActions();
+        updateMarkers();
+        (elements.searchView.hidden ? elements.categoryInput : elements.searchInput).focus();
+    }
+
+    function closeDirections() {
+        const origin = state.waypoints[0] || null;
+        invalidateRoute();
+        state.activeWaypoint = null;
+        state.selectedWaypoint = null;
+        state.routing = false;
+        if (state.pointerInPanel) renderHoverInfo();
+        state.waypoints = [];
+        elements.directions.hidden = true;
+        elements.routeImages.replaceChildren();
+        elements.routeImages.hidden = true;
+        elements.searchView.hidden = false;
+        if (origin) selectPlace(origin);
+        else clearSelection();
+    }
+
+    // Routing -----------------------------------------------------------------------------------
+
+    function invalidateRoute() {
+        state.request += 1;
+        const boardingPoint = selectedBoardingPoint();
+        state.route = null;
+        state.routePlaces = [];
+        state.pendingRoutePlaces = [];
+        state.selectedStep = null;
+        if (boardingPoint && state.dimension === "3d") updateMarkers();
+        state.syncedRoute = null;
+        state.syncedDimension = null;
+        elements.routeStatus.textContent = "";
+        elements.routeOverlay.hidden = true;
+        elements.routeSegments.replaceChildren();
+        elements.routeDots.replaceChildren();
+        state.map?.set({paths: []});
+        renderItinerary();
+    }
+
+    function updateDirectionActions() {
+        const reversible = state.routing && state.waypoints.length >= 2
+            && state.waypoints.some(place => place);
+        elements.reverseButton.disabled = !reversible;
+        elements.addStopButton.hidden = true;
+    }
+
+    // routes are computed in the browser (route-worker.js: gtageolib on the pruned network, the same code
+    // as api.gtadb.org/routes), so they are there at once
+    const worker = new Worker("route-worker.js?v=28");
+    const pendingRoutes = new Map();
+    let routeCounter = 0;
+    const workerReady = new Promise(function(resolve, reject) {
+        worker.addEventListener("message", function listen(event) {
+            if (event.data.type === "ready") resolve();
+            else if (event.data.type === "fatal") reject(new Error(event.data.message));
+        });
+    });
+    workerReady.catch(() => {});
+    worker.addEventListener("message", event => {
+        const message = event.data;
+        const pending = pendingRoutes.get(message.id);
+        if (!pending) return;
+        pendingRoutes.delete(message.id);
+        if (message.type === "result") pending.resolve(message.route);
+        else pending.reject(new Error(message.message));
+    });
+    worker.postMessage({type: "init", geolib: new URL(GEOLIB, location.href).href});
+
+    async function computeRoutes(body) {
+        await workerReady;
+        const id = ++routeCounter;
+        return new Promise(function(resolve, reject) {
+            pendingRoutes.set(id, {resolve, reject});
+            worker.postMessage({type: "route", id, request: body});
+        });
+    }
+
+    // "9:41 PM": the user's own clock (real life), or departure + the in-game duration (in-game)
+    function formatClock(secondsAfterDeparture) {
+        const factor = state.preferences.duration === "in-game" ? 12 : 1;
+        return new Date(state.route.departure + secondsAfterDeparture * 1000 * factor)
+            .toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", hour12: true});
+    }
+
+    // the timetables run on Leonida (Miami) time; Leonida uses the user's own day and time instead, so the
+    // departure is shifted by the difference between the two clocks
+    function timetableTime(ms) {
+        const parts = {};
+        new Intl.DateTimeFormat("en-US", {timeZone: "America/New_York", hourCycle: "h23", year: "numeric",
+            month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric"})
+            .formatToParts(new Date(ms)).forEach(part => { parts[part.type] = Number(part.value); });
+        const miami = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+        const local = ms - new Date(ms).getTimezoneOffset() * 60000;
+        return ms + Math.round((local - miami) / 60000) * 60000;
+    }
+
+    function seconds(duration) {
+        return parseFloat(duration) || 0;
+    }
+
+    function bearing(start, end) {
+        const angle = Math.atan2(end[0] - start[0], end[1] - start[1]) * 180 / Math.PI;
+        const directions = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+        return directions[Math.round((angle + 360) / 45) % 8];
+    }
+
+    // a route of the Routes API as the itinerary: steps (waits from the gaps before transit steps),
+    // points, dots (where the mode changes), stops (after which step a waypoint is passed)
+    function itineraryFromRoute(route) {
+        const result = {points: route.polyline.points, dots: [], steps: [], stops: [],
+            meters: route.distanceMeters, seconds: seconds(route.duration)};
+        let previousEnd = Date.parse(route.startTime);
+        route.legs.forEach(function(leg, legIndex) {
+            result.dots.push(leg.startLocation);
+            let previousMode = null;
+            const near = step => step.distanceMeters < 25;   // a few meters off the road or the grid
+            for (const [stepIndex, step] of leg.steps.entries()) {
+                const transit = step.transitDetails;
+                const mode = transit ? VEHICLE_MODE[transit.transitLine.vehicle.type] : step.travelMode.toLowerCase();
+                const wait = (Date.parse(step.startTime) - previousEnd) / 1000;
+                if (transit && wait >= 0.5) {
+                    result.steps.push({mode: "wait", service: mode, meters: 0, seconds: wait, points: [step.startLocation]});
+                }
+                // a dot where the mode changes, but not right next to the start or the end (the short hop
+                // from the road or the grid to the place itself: the path is drawn, the dot left out)
+                const hop = (stepIndex === 1 && near(leg.steps[0])) || (stepIndex === leg.steps.length - 1 && near(step));
+                if (previousMode !== null && (transit || previousMode !== mode) && !hop) result.dots.push(step.startLocation);
+                const points = step.polyline.points;
+                result.steps.push({
+                    mode, name: transit ? transit.transitLine.name : step.streetName || "",
+                    meters: step.distanceMeters, seconds: seconds(step.staticDuration), points,
+                    direction: bearing(points[0], points[points.length - 1]),
+                    stops: transit && mode !== "ferry" ? transit.stopCount : 0,
+                    destination: transit ? transit.headsign : "",
+                    stopPoints: transit ? (transit.intermediateStops || []).map(stop => stop.location) : [],
+                });
+                if (transit) result.dots.push(step.endLocation);
+                previousMode = transit ? "transit" : mode;
+                previousEnd = Date.parse(step.endTime);
+            }
+            result.dots.push(leg.endLocation);
+            if (legIndex < route.legs.length - 1) result.stops.push({after: result.steps.length, waypoint: legIndex + 1});
+        });
+        return result;
+    }
+
+    // car: driving; bus, metro, train: public transport (on foot to and from it, and ferries); with both,
+    // whichever is faster; neither: walking
+    async function requestRoute() {
+        if (!state.geoReady || state.waypoints.length < 2 || state.waypoints.some(place => !place)) {
+            elements.routeStatus.textContent = "";
+            return;
+        }
+        const id = ++state.request;
+        elements.routeStatus.textContent = "Calculating…";
+        const {car, bus, metro, train} = state.preferences;
+        state.pendingRoutePlaces = state.waypoints.slice();
+        const points = state.waypoints.map(place => place.point);
+        const departure = Date.now();
+        const request = {origin: points[0], destination: points.at(-1), intermediates: points.slice(1, -1),
+            departureTime: timetableTime(departure)};
+        const allowed = [...(bus ? ["BUS"] : []), ...(metro ? ["SUBWAY"] : []), ...(train ? ["TRAIN"] : []), "FERRY"];
+        const requests = [];
+        const ask = body => computeRoutes(body).then(route => ({...route, travelMode: body.travelMode}));
+        if (car) requests.push(ask({...request, travelMode: "DRIVE"}));
+        if (allowed.length > 1) {
+            requests.push(ask({...request, travelMode: "TRANSIT", transitPreferences: {allowedTravelModes: allowed}}));
+        }
+        if (!requests.length) requests.push(ask({...request, travelMode: "WALK"}));
+        try {
+            // with the car too, public transport only when it rides something (not just a walk)
+            const rides = route => route.legs.some(leg => leg.steps.some(step => step.transitDetails));
+            const routes = (await Promise.allSettled(requests))
+                .filter(outcome => outcome.status === "fulfilled").map(outcome => outcome.value)
+                .filter((route, index, all) => all.length === 1 || route.travelMode === "DRIVE" || rides(route));
+            if (id !== state.request) return;
+            if (!routes.length) throw new Error("routes: no route");
+            routes.sort((a, b) => seconds(a.duration) - seconds(b.duration));
+            showRoute({...itineraryFromRoute(routes[0]), departure});
+        } catch (_error) {
+            if (id === state.request) invalidateRoute();
+        }
+    }
+
+    function renderItinerary() {
+        elements.itinerary.replaceChildren();
+        elements.routeStatus.textContent = "";
+        if (!state.route) return;
+        const originPlace = state.routePlaces[0];
+        const originIndex = state.waypoints.findIndex(function(place) { return place?.id === originPlace.id; });
+        const origin = document.createElement("button");
+        origin.type = "button";
+        origin.className = "itinerary-line itinerary-endpoint itinerary-terminal";
+        origin.classList.toggle("selected", state.selectedWaypoint === originIndex);
+        origin.append(terminalLine("Depart", originPlace, 0));
+        origin.dataset.waypoint = originIndex;
+        origin.addEventListener("click", event => selectItinerary(
+            origin, originPlace.point, originIndex >= 0 ? originIndex : null, event
+        ));
+        elements.itinerary.appendChild(origin);
+        for (const [stepIndex, step] of state.route.steps.entries()) {
+            const item = document.createElement("button");
+            item.type = "button";
+            item.className = "itinerary-line itinerary-step";
+            item.classList.toggle("selected", stepIndex === state.selectedStep);
+            const dash = document.createElement("span");
+            dash.textContent = "·";
+            const text = document.createElement("span");
+            const duration = formatDuration(step.seconds);
+            const details = step.mode === "wait" ? duration : `${formatDistance(step.meters)}, ${duration}`;
+            if (step.mode === "wait") {
+                text.textContent = `Wait for the ${step.service} (${details})`;
+            } else if (step.stops || step.mode === "ferry") {
+                const line = document.createElement("strong");
+                line.textContent = step.mode === "ferry" ? "Ferry" : step.name === "AMLOCO" ? "Amloco" : step.name;
+                const stops = step.stops ? `${formatUnit(step.stops, "stop")}, ` : "";
+                const destination = step.destination ? ` to ${step.destination}` : "";
+                text.append("Take the ", line, `${destination} (${stops}${details})`);
+            } else {
+                const action = step.mode === "drive" ? "Drive" : step.mode === "swim" ? "Swim" : "Walk";
+                const street = step.name ? ` ${step.mode === "walk" ? "along" : "on"} ${step.name}` : "";
+                text.textContent = `${action} ${step.direction}${street} (${details})`;
+            }
+            item.append(dash, text);
+            item.addEventListener("click", event => {
+                const selected = selectItinerary(item, null, null, event);
+                if (selected) fitPoints(step.points, step.mode === "wait" ? 7 : 5);
+            });
+            item.dataset.step = stepIndex;
+            elements.itinerary.appendChild(item);
+            const stop = state.route.stops?.find(candidate => candidate.after === stepIndex + 1);
+            if (stop) {
+                const viaPlace = state.routePlaces[stop.waypoint];
+                const viaIndex = state.waypoints.findIndex(function(place) { return place?.id === viaPlace.id; });
+                const via = document.createElement("button");
+                via.type = "button";
+                via.className = "itinerary-line itinerary-endpoint";
+                via.classList.toggle("selected", state.selectedWaypoint === viaIndex);
+                via.dataset.waypoint = viaIndex;
+                via.textContent = displayPlace(viaPlace);
+                via.addEventListener("click", event => selectItinerary(
+                    via, viaPlace.point, viaIndex >= 0 ? viaIndex : null, event
+                ));
+                elements.itinerary.appendChild(via);
+            }
+        }
+        const destinationPlace = state.routePlaces.at(-1);
+        const destinationIndex = state.waypoints.findIndex(function(place) { return place?.id === destinationPlace.id; });
+        const destination = document.createElement("button");
+        destination.type = "button";
+        destination.className = "itinerary-line itinerary-endpoint itinerary-terminal";
+        destination.classList.toggle("selected", state.selectedWaypoint === destinationIndex);
+        destination.dataset.waypoint = destinationIndex;
+        destination.append(terminalLine("Arrive at", destinationPlace, state.route.seconds));
+        destination.addEventListener("click", event => selectItinerary(
+            destination, destinationPlace.point, destinationIndex >= 0 ? destinationIndex : null, event
+        ));
+        elements.itinerary.appendChild(destination);
+        elements.routeStatus.textContent = `Total: ${formatDistance(state.route.meters)}, ${formatDuration(state.route.seconds)}`;
+    }
+
+    // "· Depart **Hank's Waffles** at 9:41 PM", "· Arrive at **...** at 10:05 PM"
+    function terminalLine(verb, place, secondsAfterDeparture) {
+        const dash = document.createElement("span");
+        dash.textContent = "·";
+        const text = document.createElement("span");
+        const name = document.createElement("strong");
+        name.textContent = place.kind === "point_of_interest" ? place.name : displayPlace(place);
+        text.append(`${verb} `, name, ` at ${formatClock(secondsAfterDeparture)}`);
+        const fragment = document.createDocumentFragment();
+        fragment.append(dash, text);
+        return fragment;
+    }
+
+    function selectItinerary(element, point = null, waypointIndex = null, event = null) {
+        const deselect = Boolean(event?.metaKey && element.classList.contains("selected"));
+        elements.itinerary.querySelectorAll(".selected").forEach(item => item.classList.remove("selected"));
+        if (!deselect) element.classList.add("selected");
+        state.selectedStep = !deselect && element.dataset.step !== undefined ? Number(element.dataset.step) : null;
+        elements.routeSegments.querySelectorAll("path").forEach(path => {
+            path.classList.toggle("selected", Number(path.dataset.step) === state.selectedStep);
+        });
+        updateMarkers(deselect ? null : waypointIndex);
+        renderRouteOverlay();
+        if (!deselect && point) centerOn(point);
+        return !deselect;
+    }
+
+    function selectWaypoint(index, event = null) {
+        state.activeWaypoint = index;
+        const item = elements.itinerary.querySelector(`[data-waypoint="${index}"]`);
+        if (item) selectItinerary(item, null, index, event);
+        else updateMarkers(event?.metaKey && state.selectedWaypoint === index ? null : index);
+    }
+
+    function centerOn(point, minimumZoom = 0) {
+        const mapState = state.map.get();
+        state.map.set({x: point[0], y: point[1], z: Math.max(mapState.z, minimumZoom)});
+    }
+
+    function showRoute(route) {
+        const boardingPoint = selectedBoardingPoint();
+        state.route = route;
+        state.routePlaces = state.pendingRoutePlaces;
+        state.selectedStep = null;
+        if (boardingPoint && state.dimension === "3d") updateMarkers();
+        renderItinerary();
+        renderRouteOverlay();
+        if (!state.waypoints.some(place => place?.fromMap)) fitPoints(state.route.points, 5);
+    }
+
+    // Route presentation ------------------------------------------------------------------------
+
+    function screenPoint(point) {
+        const mapState = state.map.get();
+        const metersPerPixel = MAP_METERS / (1024 * 2 ** mapState.z);
+        return [innerWidth / 2 + (point[0] - mapState.x) / metersPerPixel,
+            innerHeight / 2 - (point[1] - mapState.y) / metersPerPixel];
+    }
+
+    function fitPoints(points, maximumZoom = 5) {
+        if (!points?.length) return;
+        const panelRight = document.getElementById("panel").getBoundingClientRect().right;
+        const availableWidth = Math.max(160, innerWidth - panelRight);
+        const marginX = availableWidth * 0.05;
+        const marginY = innerHeight * 0.05;
+        const widthPixels = Math.max(1, availableWidth - marginX * 2);
+        const heightPixels = Math.max(1, innerHeight - marginY * 2);
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const point of points) {
+            minX = Math.min(minX, point[0]); maxX = Math.max(maxX, point[0]);
+            minY = Math.min(minY, point[1]); maxY = Math.max(maxY, point[1]);
+        }
+        const minimumMetersPerPixel = MAP_METERS / (1024 * 2 ** maximumZoom);
+        const metersPerPixel = Math.max((maxX - minX) / widthPixels, (maxY - minY) / heightPixels, minimumMetersPerPixel);
+        const zoom = Math.max(0, Math.min(maximumZoom, Math.log2(MAP_METERS / (1024 * metersPerPixel))));
+        const visibleCenterX = panelRight + availableWidth / 2;
+        const mapX = (minX + maxX) / 2 - (visibleCenterX - innerWidth / 2) * metersPerPixel;
+        state.map.set({x: mapX, y: (minY + maxY) / 2, z: zoom});
+    }
+
+    function renderRouteOverlay() {
+        const visible = state.dimension === "2d" && state.route?.points.length;
+        elements.routeOverlay.hidden = !visible;
+        elements.routeOverlay.style.display = visible ? "" : "none";
+        if (!visible) {
+            elements.routeSegments.replaceChildren();
+            elements.routeDots.replaceChildren();
+        }
+        if (state.syncedRoute !== state.route || state.syncedSelectedStep !== state.selectedStep
+            || state.syncedDimension !== state.dimension) {
+            state.syncedRoute = state.route;
+            state.syncedSelectedStep = state.selectedStep;
+            state.syncedDimension = state.dimension;
+            state.map.set({paths: state.dimension === "3d" && state.route
+                ? state.route.steps.flatMap((step, stepIndex) => step.mode === "wait" ? [] : [{
+                    points: step.points,
+                    width: 10,
+                    color: stepIndex === state.selectedStep ? [0, 0.5, 1, 0.95] : [1, 0, 1, 0.95],
+                }]) : []});
+        }
+        if (!visible) return;
+        elements.routeOverlay.setAttribute("viewBox", `0 0 ${innerWidth} ${innerHeight}`);
+        elements.routeSegments.replaceChildren(...state.route.steps.flatMap((step, stepIndex) => {
+            if (step.mode === "wait") return [];
+            const path = document.createElementNS(NS, "path");
+            let pointerStart = null;
+            path.dataset.step = stepIndex;
+            path.classList.toggle("selected", stepIndex === state.selectedStep);
+            path.setAttribute("d", step.points.map((point, pointIndex) => {
+                const [x, y] = screenPoint(point);
+                return `${pointIndex ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+            }).join(" "));
+            const title = document.createElementNS(NS, "title");
+            title.textContent = elements.itinerary.querySelector(`[data-step="${stepIndex}"] span:last-child`)?.textContent || "Route segment";
+            path.appendChild(title);
+            path.addEventListener("pointerdown", event => { pointerStart = [event.clientX, event.clientY]; });
+            path.addEventListener("click", event => {
+                event.stopPropagation();
+                const moved = !pointerStart || Math.hypot(event.clientX - pointerStart[0], event.clientY - pointerStart[1]) > 5;
+                pointerStart = null;
+                if (moved) return;
+                const item = elements.itinerary.querySelector(`[data-step="${stepIndex}"]`);
+                if (item) selectItinerary(item, null, null, event);
+            });
+            return path;
+        }));
+        const boardingPoint = selectedBoardingPoint();
+        const transitStops = state.route.steps.flatMap((step, stepIndex) =>
+            (step.stopPoints || []).filter(function(point) { return !pointHasPlaceIcon(point); }).map(point => {
+                const [x, y] = screenPoint(point);
+                const circle = document.createElementNS(NS, "circle");
+                circle.classList.add("transit-stop");
+                circle.classList.toggle("selected", stepIndex === state.selectedStep);
+                circle.setAttribute("cx", x);
+                circle.setAttribute("cy", y);
+                circle.setAttribute("r", 4);
+                return circle;
+            }));
+        // each dot once
+        const shown = [];
+        const dots = state.route.dots.filter(function(point) {
+            if (pointHasPlaceIcon(point)) return false;
+            const [x, y] = screenPoint(point);
+            if (shown.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 1)) return false;
+            shown.push([x, y]);
+            return true;
+        });
+        elements.routeDots.replaceChildren(...transitStops, ...dots.map(point => {
+            const [x, y] = screenPoint(point);
+            const circle = document.createElementNS(NS, "circle");
+            circle.setAttribute("cx", x);
+            circle.setAttribute("cy", y);
+            const waypointIndex = state.waypoints.findIndex(place => place && Math.hypot(
+                place.point[0] - point[0], place.point[1] - point[1]
+            ) < 0.01);
+            const waypoint = waypointIndex >= 0;
+            circle.classList.toggle("waypoint", waypoint);
+            circle.classList.toggle("selected", boardingPoint
+                ? Math.hypot(boardingPoint[0] - point[0], boardingPoint[1] - point[1]) < 0.01
+                : waypointIndex === state.selectedWaypoint);
+            circle.setAttribute("r", waypoint ? 9 : 5);
+            if (waypoint) circle.addEventListener("click", event => {
+                event.stopPropagation();
+                selectWaypoint(waypointIndex, event);
+            });
+            return circle;
+        }));
+    }
+
+    // Coordinates and lifecycle ----------------------------------------------------------------
+
+    let hoverTimer = null;
+    let panelClock = null;
+    function clearHoverInfo() {
+        elements.coordinateLine.textContent = "";
+        elements.locationLine.textContent = "";
+    }
+
+    function renderHoverInfo() {
+        if (!elements.notice.hidden) return;
+        elements.coordinateLine.classList.toggle("panel-note", state.pointerInPanel);
+        if (state.pointerInPanel) {
+            let note = "";
+            if (state.preferencesOpen) {
+                note = "In-game duration based on the Leonida Mean Minute (5 seconds in real life)";
+            } else {
+                const now = new Date();
+                const day = now.toLocaleDateString("en-US", {weekday: "short"});
+                const time = now.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", hour12: true});
+                note = `Public transit schedule based on local day and time (${day}, ${time})`;
+            }
+            if (elements.coordinateLine.textContent !== note) elements.coordinateLine.textContent = note;
+            elements.locationLine.textContent = "";
+            return;
+        }
+        if (!state.hover?.plusCode) {
+            clearHoverInfo();
+            return;
+        }
+        const top = state.geo.geocode({location: [state.hover.x, state.hover.y]}).results[0];
+        const coordinates = [state.hover.x, state.hover.y, Math.max(0, state.hover.z)]
+            .map(value => Number.isFinite(value) ? value.toFixed(1) : "?").join(", ");
+        elements.coordinateLine.textContent = `${coordinates}\u00a0\u00a0\u00a0${state.hover.plusCode}`;
+        // the full address, without the plus code (already on the line above)
+        const address = top ? top.formatted_address : "";
+        const plusCode = state.hover.plusCode + ", ";
+        elements.locationLine.textContent = address.startsWith(plusCode) ? address.slice(plusCode.length) : address;
+    }
+
+    function scheduleHoverRender() {
+        if (hoverTimer !== null) return;
+        hoverTimer = setTimeout(() => {
+            hoverTimer = null;
+            renderHoverInfo();
+        }, 100);
+    }
+
+    function renderPreferences() {
+        document.querySelectorAll(".segmented").forEach(control => {
+            const value = state.preferences[control.dataset.preference];
+            control.querySelectorAll("button").forEach(button => {
+                const selected = button.dataset.value === value;
+                button.classList.toggle("selected", selected);
+                button.setAttribute("aria-pressed", String(selected));
+            });
+        });
+        transportButtons.forEach(button => {
+            const selected = state.preferences[button.dataset.preference];
+            button.classList.toggle("selected", selected);
+            button.setAttribute("aria-pressed", String(selected));
+        });
+        document.querySelectorAll("[data-shortcut-map]").forEach(row => {
+            row.hidden = row.dataset.shortcutMap !== state.preferences.view;
+        });
+        elements.categorySearch.hidden = !state.category || state.preferencesOpen;
+        elements.preferences.hidden = !state.preferencesOpen;
+        elements.preferencesButton.textContent = state.preferencesOpen ? "←" : "☰";
+        elements.preferencesButton.classList.toggle("settings-open", state.preferencesOpen);
+        elements.directions.hidden = state.preferencesOpen || !state.routing;
+        elements.selectionCard.hidden = state.preferencesOpen || !state.selected || state.routing;
+        updateCategorySelection();
+        if (state.pointerInPanel) renderHoverInfo();
+    }
+
+    function savePreferences(changes) {
+        try {
+            const saved = changes && JSON.parse(localStorage.getItem("leonidaPreferences") || "{}");
+            const preferences = {...state.preferences, ...saved, ...changes};
+            localStorage.setItem("leonidaPreferences", JSON.stringify(preferences));
+        } catch (_error) {}
+    }
+
+    function setPreference(name, value) {
+        if (name === "style" && !Object.hasOwn(STYLE_OPTIONS, value)) value = "Terrain";
+        state.preferences[name] = value;
+        savePreferences();
+        if (name === "view") {
+            state.dimension = value;
+            state.map.set({dimension: value});
+            renderCategoryMarkers();
+            updateMarkers();
+        } else if (name === "style") {
+            state.map.set({tileSet: STYLE_OPTIONS[value]});
+        }
+        renderPreferences();
+        if (name === "car" || name === "bus" || name === "metro" || name === "train") {
+            invalidateRoute();
+            if (state.routing) requestRoute();
+            return;
+        }
+        renderItinerary();
+        renderRouteOverlay();
+    }
+
+    function showStartupFailure() {
+        elements.notice.textContent = "GEODATA UNAVAILABLE";
+    }
+
+    function finishLoading() {
+        if (!state.map || !state.geoReady || elements.notice.hidden) return;
+        bindEvents();
+        renderPreferences();
+        elements.notice.hidden = true;
+        elements.panelHeader.inert = false;
+        elements.panelContent.inert = false;
+    }
+
+    function bindEvents() {
+        const panel = document.getElementById("panel");
+        panel.addEventListener("mouseenter", () => {
+            if (matchMedia("(hover: hover)").matches) {
+                state.pointerInPanel = true;
+                renderHoverInfo();
+                panelClock = setInterval(() => {
+                    if (!state.preferencesOpen) renderHoverInfo();
+                }, 1000);
+            }
+        });
+        panel.addEventListener("mouseleave", () => {
+            if (!state.pointerInPanel) return;
+            state.pointerInPanel = false;
+            clearInterval(panelClock);
+            clearHoverInfo();
+        });
+        elements.categoryInput.addEventListener("input", function() {
+            elements.categoryCount.hidden = true;
+            renderCategorySearch();
+        });
+        elements.categoryInput.addEventListener("focus", renderCategorySearch);
+        elements.categoryInput.addEventListener("blur", function() {
+            elements.categoryInput.value = state.category || "";
+            elements.categoryCount.hidden = false;
+        });
+        elements.categoryClearButton.addEventListener("click", clearCategory);
+        elements.searchInput.addEventListener("input", renderMainSearch);
+        elements.searchInput.addEventListener("keydown", event => {
+            if (event.key === "Escape") elements.searchResults.hidden = true;
+        });
+        elements.searchClearButton.addEventListener("click", clearSelection);
+        window.addEventListener("resize", fitPhotoViewer);
+        elements.alternatePhotoButton.addEventListener("click", togglePhoto);
+        elements.alternatePhotoButton.addEventListener("keydown", function(event) {
+            if (event.key === " ") event.preventDefault();
+        });
+        elements.closePhotoButton.addEventListener("click", () => closePhoto(true));
+        elements.previousPhotoButton.addEventListener("click", () => cyclePhoto(-1));
+        elements.nextPhotoButton.addEventListener("click", () => cyclePhoto(1));
+        elements.photoViewer.addEventListener("cancel", event => {
+            event.preventDefault();
+            closePhoto(true);
+        });
+        window.addEventListener("keydown", function(event) {
+            if (!elements.photoViewer.open || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+            const arrow = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key);
+            const editable = event.target.matches?.("input, textarea, select, [contenteditable='true']");
+            if (arrow) event.stopPropagation();
+            if (editable) return;
+            if (!arrow && event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.key === "Escape") closePhoto(true);
+            else if (event.key === "ArrowUp" || event.key === "ArrowDown") togglePhoto();
+            else cyclePhoto(event.key === "ArrowLeft" ? -1 : 1);
+        }, {capture: true});
+        elements.directionsButton.addEventListener("click", () => beginDirections());
+        elements.addStopButton.addEventListener("click", addStop);
+        elements.clearButton.addEventListener("click", closeDirections);
+        elements.reverseButton.addEventListener("click", reverseDirections);
+        elements.preferencesButton.addEventListener("click", () => {
+            state.preferencesOpen = !state.preferencesOpen;
+            renderPreferences();
+        });
+        document.querySelectorAll(".segmented button").forEach(button => button.addEventListener("click", () => {
+            setPreference(button.parentElement.dataset.preference, button.dataset.value);
+        }));
+        transportButtons.forEach(button => button.addEventListener("click", () => {
+            const name = button.dataset.preference;
+            setPreference(name, !state.preferences[name]);
+        }));
+        window.addEventListener("resize", renderRouteOverlay);
+        window.addEventListener("resize", scheduleCategoryMarkers);
+        document.addEventListener("click", event => {
+            if (!event.target.closest(".search-result") && !event.target.matches("input[type='search']")) {
+                hideSearchResults();
+            }
+        });
+        window.addEventListener("keydown", event => {
+            if (elements.photoViewer.open || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+            const editable = event.target.matches?.("input, textarea, select, [contenteditable='true']");
+            if (event.key === "Escape" && event.target === elements.categoryInput) {
+                event.preventDefault();
+                elements.categoryResults.hidden = true;
+                elements.categoryInput.value = state.category || "";
+                elements.categoryInput.blur();
+                return;
+            }
+            if (event.key === "Escape" && event.target === elements.searchInput && !state.routing) {
+                event.preventDefault();
+                elements.searchResults.hidden = true;
+                elements.searchInput.blur();
+                return;
+            }
+            if (event.key === "Escape") {
+                if (state.preferencesOpen) {
+                    event.preventDefault();
+                    state.preferencesOpen = false;
+                    renderPreferences();
+                    return;
+                }
+                if (state.routing) {
+                    event.preventDefault();
+                    closeDirections();
+                    return;
+                }
+                if (state.selected) {
+                    event.preventDefault();
+                    clearSelection();
+                    return;
+                }
+            }
+            if (editable) return;
+            const key = event.key.toLowerCase();
+            if (key === "f" && !state.routing) {
+                event.preventDefault();
+                if (state.preferencesOpen) {
+                    state.preferencesOpen = false;
+                    renderPreferences();
+                }
+                (elements.searchView.hidden ? elements.categoryInput : elements.searchInput).focus();
+            } else if (key === "d" && state.selected && !state.routing) {
+                event.preventDefault();
+                beginDirections(null);
+                window.addEventListener("keyup", () => focusWaypoint(1), {capture: true, once: true});
+            } else if (key === "r" && state.routing && !elements.reverseButton.disabled) {
+                event.preventDefault();
+                reverseDirections();
+            } else if (event.key === ",") {
+                event.preventDefault();
+                state.preferencesOpen = !state.preferencesOpen;
+                renderPreferences();
+            }
+        }, true);
+    }
+
+    async function initialize() {
+        try {
+            try {
+                const saved = JSON.parse(localStorage.getItem("leonidaPreferences") || "{}") || {};
+                Object.assign(state.preferences, saved);
+                for (const [key, value] of Object.entries(DEFAULT_VIEW)) {
+                    if (!Number.isFinite(state.preferences[key])) state.preferences[key] = value;
+                }
+                if (state.preferences.z < 0 || state.preferences.z > 9) state.preferences.z = DEFAULT_VIEW.z;
+                if (!Object.hasOwn(saved, "metro") && saved.train === true) {
+                    state.preferences.metro = true;
+                    savePreferences();
+                }
+            } catch (_error) {}
+            if (!["wireframes", "buildings", "_all_buildings"].includes(state.preferences.buildings)) {
+                state.preferences.buildings = "wireframes";
+            }
+            // "map" (2D / 3D) is now "view": the old key is dropped, a missing view is 2D
+            delete state.preferences.map;
+            if (!["2d", "3d"].includes(state.preferences.view)) state.preferences.view = "2d";
+            // buildings off / on: saved, not wired up yet ("buildings" is the 3D building set)
+            if (!["off", "on"].includes(state.preferences.showBuildings)) state.preferences.showBuildings = "on";
+            savePreferences();
+            if (!Object.hasOwn(STYLE_OPTIONS, state.preferences.style)) {
+                state.preferences.style = "Terrain";
+                savePreferences({style: "Terrain"});
+            }
+            if (state.preferences.distance === "kilometers") {
+                state.preferences.distance = "meters";
+                savePreferences();
+            }
+            await new Promise(function(resolve, reject) {
+                const script = document.createElement("script");
+                script.src = GEOLIB + "js/gtageolib.js";
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.appendChild(script);
+            });
+            state.geo = await gtageolib.load(GEOLIB + "data/", {icons: ICONS});
+            state.geoReady = true;
+            initializeMap();
+            finishLoading();
+        } catch (_error) {
+            showStartupFailure();
+        }
+    }
+
+    initialize();
+})();

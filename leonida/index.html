@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="description" content="A cutting-edge standalone map of GTA VI, showcasing a number of experimental features">
+    <meta property="og:title" content="leonida.gtadb.org">
+    <meta property="og:description" content="A cutting-edge standalone map of GTA VI, showcasing a number of experimental features">
+    <meta property="og:image" content="https://gtadb.org/index.png">
+    <meta property="og:url" content="https://leonida.gtadb.org">
+    <meta property="og:type" content="website">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff">
+    <title>leonida.gtadb.org</title>
+    <link rel="icon" href="https://gtadb.org/index.png">
+    <link rel="stylesheet" href="maps/maps.css?v=4">
+    <link rel="stylesheet" href="maps/maps3d.css">
+    <link rel="stylesheet" href="index.css?v=75">
+</head>
+<body>
+    <svg id="routeOverlay" aria-hidden="true">
+        <g id="routeSegments"></g>
+        <g id="routeDots"></g>
+    </svg>
+
+    <div id="categoryMarkers" aria-label="Category locations" hidden></div>
+    <div id="selectedPlaceMarkers" aria-label="Selected locations" hidden></div>
+
+    <main id="panel" aria-label="Map controls">
+        <div class="panel-handle" aria-hidden="true"></div>
+        <header id="panelHeader" inert>
+            <a class="brand-icon" href="https://gtadb.org" aria-label="GTADB.org"><img src="https://gtadb.org/index.png" alt=""></a>
+            <h1>leonida.gtadb.org</h1>
+            <button id="preferencesButton" class="quiet icon-button raised-symbol" type="button" aria-label="Settings" title=",">☰</button>
+        </header>
+
+        <div id="panelContent" class="panel-content" inert>
+        <div id="categorySearch" class="search category-search" hidden>
+            <label class="sr-only" for="categoryInput">Find a category</label>
+            <div class="search-input-row">
+                <div class="category-query">
+                    <input id="categoryInput" type="search" placeholder="Category" autocomplete="off">
+                    <span id="categoryCount" class="category-count"></span>
+                </div>
+                <button id="categoryClearButton" class="quiet symbol-button raised-symbol" type="button" aria-label="Remove category" title="Remove category">×</button>
+            </div>
+            <div id="categoryResults" class="search-results" hidden></div>
+        </div>
+        <div id="searchView" class="search">
+            <div id="notice" role="status">LOADING GEODATA</div>
+            <label class="sr-only" for="searchInput">Search landmarks and sections</label>
+            <div class="search-input-row">
+                <input id="searchInput" type="search" placeholder="Find" autocomplete="off">
+                <button id="searchClearButton" class="quiet symbol-button raised-symbol" type="button" aria-label="Clear selection" title="ESC" hidden>×</button>
+            </div>
+            <div id="searchResults" class="search-results" hidden></div>
+        </div>
+
+        <div id="categoryPlaces" class="itinerary category-places" hidden></div>
+
+        <section id="selectionCard" class="card" hidden>
+            <button id="selectionImage" class="photo-thumbnail selection-image" type="button" aria-hidden="true" disabled hidden>
+                <img alt="">
+            </button>
+            <h2 id="selectionName"></h2>
+            <p id="selectionAddress" class="selection-address" hidden></p>
+            <button id="directionsButton" class="primary" type="button" title="D">Directions</button>
+        </section>
+
+        <section id="directions" hidden>
+            <div class="section-heading">
+                <h2>Directions</h2>
+                <button id="clearButton" class="quiet symbol-button raised-symbol" type="button" aria-label="Back to selected place" title="ESC">×</button>
+            </div>
+            <div id="routeImages" class="route-images" hidden></div>
+            <div id="waypointFields" class="waypoint-fields"></div>
+            <div class="direction-actions">
+                <div class="transport-modes" role="group" aria-label="Transport modes">
+                    <button class="quiet" type="button" data-preference="car">Car</button>
+                    <button class="quiet" type="button" data-preference="bus">Bus</button>
+                    <button class="quiet" type="button" data-preference="metro">Metro</button>
+                    <button class="quiet" type="button" data-preference="train">Train</button>
+                </div>
+                <button id="addStopButton" type="button" hidden>Add stop</button>
+                <button id="reverseButton" class="quiet symbol-button" type="button" aria-label="Reverse" title="R" disabled>↕</button>
+            </div>
+            <div class="itinerary-scroll">
+                <div id="itinerary" class="itinerary"></div>
+                <p id="routeStatus"></p>
+            </div>
+        </section>
+
+        <section id="preferences" hidden>
+            <div class="section-heading">
+                <h2>Settings</h2>
+            </div>
+            <label id="styleLabel">Map style</label>
+            <div class="segmented" data-preference="style" role="group" aria-labelledby="styleLabel"><button type="button" data-value="Terrain">Terrain</button><button type="button" data-value="Satellite">Satellite</button></div>
+            <label>Map view</label>
+            <div class="segmented" data-preference="view"><button data-value="2d">2D</button><button data-value="3d">3D</button></div>
+            <label>Buildings</label>
+            <div class="segmented" data-preference="showBuildings"><button data-value="off">Off</button><button data-value="on">On</button></div>
+            <label>Distance</label>
+            <div class="segmented" data-preference="distance"><button data-value="miles">Miles</button><button data-value="meters">Meters</button></div>
+            <label>Duration</label>
+            <div class="segmented" data-preference="duration"><button data-value="real-life">Real-life</button><button data-value="in-game">In-game</button></div>
+
+            <section class="keyboard-shortcuts">
+                <h2>Keyboard shortcuts</h2>
+                <table>
+                    <tbody>
+                        <tr><td>F</td><td>Find</td></tr>
+                        <tr><td>D</td><td>Directions</td></tr>
+                        <tr><td>R</td><td>Reverse</td></tr>
+                        <tr><td>CLICK</td><td>Select</td></tr>
+                        <tr><td>ESC</td><td>Deselect</td></tr>
+                        <tr><td>,</td><td>Settings</td></tr>
+                        <tr><td>0 1 2 3 4 5 6 7</td><td>Set zoom level</td></tr>
+                        <tr><td>&minus;</td><td>Zoom out</td></tr>
+                        <tr><td>=</td><td>Zoom in</td></tr>
+                        <tr><td>WHEEL</td><td>Zoom</td></tr>
+                        <tr data-shortcut-map="2d"><td>← → ↑ ↓</td><td>Pan</td></tr>
+                        <tr data-shortcut-map="3d"><td>W A S D</td><td>Pan</td></tr>
+                        <tr data-shortcut-map="3d"><td>← →</td><td>Rotate</td></tr>
+                        <tr data-shortcut-map="3d"><td>↑ ↓</td><td>Pitch</td></tr>
+                        <tr><td>DRAG</td><td>Move</td></tr>
+                        <tr data-shortcut-map="3d"><td>CMD+DRAG</td><td>Rotate</td></tr>
+                    </tbody>
+                </table>
+            </section>
+        </section>
+        </div>
+
+        <footer id="hoverInfo">
+            <span id="coordinateLine"></span>
+            <span id="locationLine"></span>
+        </footer>
+    </main>
+
+    <dialog id="photoViewer" aria-labelledby="photoName">
+        <header>
+            <div class="photo-location">
+                <h2 id="photoName"></h2>
+                <p id="photoAddress" class="selection-address" hidden></p>
+            </div>
+            <div class="photo-controls">
+                <button id="previousPhotoButton" class="quiet icon-button" type="button" aria-label="Previous photo" hidden>←</button>
+                <button id="nextPhotoButton" class="quiet icon-button" type="button" aria-label="Next photo" hidden>→</button>
+                <button id="closePhotoButton" class="quiet icon-button raised-symbol" type="button" aria-label="Close photo">×</button>
+            </div>
+        </header>
+        <div class="expanded-photo-frame">
+            <img id="expandedPhoto" alt="">
+            <button id="alternatePhotoButton" class="photo-thumbnail" type="button" hidden>
+                <img id="alternatePhoto" alt="">
+            </button>
+        </div>
+    </dialog>
+
+    <script>var gtadb = window.gtadb || {}; window.gtadb = gtadb;</script>
+    <script src="maps/maps.js?v=11"></script>
+    <script src="maps/maps3d.js?v=28"></script>
+    <script src="index.js?v=115"></script>
+</body>
+</html>

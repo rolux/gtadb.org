@@ -1,0 +1,8 @@
+/untracked/
+__pycache__/
+.DS_Store
+_*
+/api
+/tiles
+humans.md
+generate_wireframes.py
