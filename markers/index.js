@@ -1393,7 +1393,7 @@
         // Point it at the shared map host so markers.gtadb.org needs no tile copy.
         if (gtadb.Map3DFlat) {
             const original = gtadb.Map3DFlat;
-            const source = [...document.scripts].find(script => /\/maps\.js(?:\?|$)/.test(script.src));
+            const source = [...document.scripts].find(script => /\/maps(?:2d)?\.js(?:\?|$)/.test(script.src));
             const tileRoot = new URL("tiles/", new URL(".", source.src)).href.replace(/\/$/, "");
             const sharedFlat = function(options) { return new original({...options, tileRoot}); };
             sharedFlat.prototype = original.prototype;
