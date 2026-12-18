@@ -3,7 +3,7 @@
     <head>
         <title>api.gtadb.org - map and geo APIs for GTA</title>
         <link rel="icon" href="https://gtadb.org/index.png"/>
-        <link rel="stylesheet" href="https://gtadb.org/index.css"/>
+        <link rel="stylesheet" href="../index.css"/>
         <meta charset="utf-8"/>
         <meta name="description" content="A suite of geo APIs for GTA IV, V and VI"/>
         <meta property="og:title" content="api.gtadb.org"/>
@@ -20,9 +20,9 @@
         <div id="main">
             <h2>Overview</h2>
             <p><b>api.gtadb.org</b> provides a suite of map and geo service APIs for GTA VI.</p>
-            <p>The implementation follows Google's Maps APIs, with in-game xy (meters, x east, y north) instead of latlng. Everything is computed by <a href="https://github.com/rolux/gtageolib">gtageolib</a>, which you can also use directly in JavaScript or Python.</p>
+            <p>The implementation follows Google's Maps APIs, with in-game xy (meters, x east, y north) instead of latlng. Everything is computed by <a href="https://github.com/rolux/gtageolib" class="link" target="_blank">gtageolib</a>, which you can also use directly in JavaScript or Python.</p>
             <p>Plain HTTP/GET unless otherwise stated. Responses are JSON.</p>
-            <p>Current status: experimental.</p>
+            <p>Current status: semi-stable, feedback welcome.</p>
             <h2>Requests</h2>
             <p>Every request takes these parameters:</p>
             <p><pre><code>v       API version: 1
@@ -30,13 +30,13 @@ gta     game: 6 (the only one for now)
 pretty  1: indented JSON (default: compact)
 key     your API key (not checked yet)</code></pre></p>
             <p>A point is written as <code>x,y</code>, several points as <code>x,y|x,y|...</code>. In responses, a point is <code>[x, y]</code>, and an area is <code>{"northeast": [x, y], "southwest": [x, y]}</code>.</p>
+            <p>A valid request that finds nothing returns <code>"status": "ZERO_RESULTS"</code>.</p>
             <p>An invalid request returns HTTP 400:</p>
             <p><pre><code>{
     "results": [],
     "status": "INVALID_REQUEST",
     "error_message": "Missing parameter: gta"
 }</code></pre></p>
-            <p>A valid request that finds nothing returns <code>"status": "ZERO_RESULTS"</code>.</p>
             <h2>GTADB Elevation API</h2>
             <p>Get the elevation at a given point (here, the summit of Mount Kalaga):</p>
             <p><pre><code>https://api.gtadb.org/elevation?v=1&amp;gta=6&amp;locations=-3429.7,6367.6&amp;key=API_KEY</code></pre></p>
