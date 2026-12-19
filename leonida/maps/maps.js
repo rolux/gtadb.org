@@ -193,7 +193,9 @@ gtadb.Maps = function(options) {
         panAmount: 0.025,
         wheelAmount: 0.005,
         zoomAmount: 0.025,
-        easeAmount: 0.2,
+        easeAmount: 0.4,
+        animationFrame: null,
+        tileFrame: null,
         landmarks: [],
         landmarksById: {},
         currentLandmarks: [],
@@ -395,6 +397,7 @@ gtadb.Maps = function(options) {
         if ("colorScheme" in options) {
             self.colorScheme = options.colorScheme
             self.canvas.classList.toggle("grayscale", self.colorScheme == "grayscale")
+            self.gpuTiles?.canvas.classList.toggle("grayscale", self.colorScheme == "grayscale")
         }
 
         const selected = "selected" in options ? options.selected : options.l
@@ -522,6 +525,21 @@ gtadb.Maps = function(options) {
         self.canvas.id = "canvas"
         self.element.appendChild(self.canvas)
         self.context = self.canvas.getContext("2d")
+        if (gtadb.createTileRenderer2D && new URLSearchParams(location.search).get("backend") !== "canvas") {
+            try {
+                self.gpuTiles = gtadb.createTileRenderer2D(self)
+                if (self.gpuTiles) {
+                    const canvas = self.gpuTiles.canvas
+                    self.element.appendChild(canvas)
+                    canvas.addEventListener("webglcontextlost", function() {
+                        self.disableGpuTiles()
+                        self.renderMap()
+                    })
+                }
+            } catch (error) {
+                console.warn("Could not start GPU tile rendering", error)
+            }
+        }
         self.markersLayer = document.createElement("div")
         self.markersLayer.id = "markers"
         self.element.appendChild(self.markersLayer)
@@ -634,7 +652,6 @@ gtadb.Maps = function(options) {
                             self.tiles[v][tileSet][overlay][z][y] = {}
                             self.tilePaths[v][tileSet][overlay][z][y] = {}
                             for (let x = x0; x <= x1; x++) {
-                                self.tiles[v][tileSet][overlay][z][y][x] = new Image()
                                 self.tilePaths[v][tileSet][overlay][z][y][x] = tileSet
                                 if (overlay == 1) {
                                     Object.entries(self.tileOverlayRanges).forEach(function([name, ranges]) {
@@ -906,16 +923,12 @@ gtadb.Maps = function(options) {
     }
 
     self.animate = function(immediate=false) {
-        if (!immediate) {
-            self.isAnimating = true
-        }
+        if (self.animationFrame !== null) cancelAnimationFrame(self.animationFrame)
+        self.animationFrame = null
+        self.isAnimating = !immediate
         const dx = self.targetX - self.x
         const dy = self.targetY - self.y
         const dz = self.targetZ - self.z
-        const easeAmount = immediate ? 1 : self.easeAmount
-        self.x += easeAmount * dx
-        self.y += easeAmount * dy
-        self.z += easeAmount * dz
         const done = immediate || (
             Math.abs(dx) <= 0.1 &&
             Math.abs(dy) <= 0.1 &&
@@ -927,9 +940,9 @@ gtadb.Maps = function(options) {
             self.z = self.targetZ
             self.isAnimating = false
         } else {
-            self.x += easeAmount * dx
-            self.y += easeAmount * dy
-            self.z += easeAmount * dz
+            self.x += self.easeAmount * dx
+            self.y += self.easeAmount * dy
+            self.z += self.easeAmount * dz
         }
         self.renderMap()
         self.element.dispatchEvent(new CustomEvent("mapchange", {
@@ -950,7 +963,10 @@ gtadb.Maps = function(options) {
             }))
         }
         if (!done) {
-            self.animate()
+            self.animationFrame = requestAnimationFrame(function() {
+                self.animationFrame = null
+                self.animate()
+            })
         }
     }
 
@@ -988,82 +1004,93 @@ gtadb.Maps = function(options) {
         })
     }
 
-    self.renderMap = function() {
+    self.disableGpuTiles = function() {
+        self.gpuTiles?.canvas.remove()
+        self.gpuTiles = null
+    }
 
-        function tryDrawParentTile(x, y, tx, ty) {
-            const maxParentLevels = 2
-            for (let parentZ = zInt - 1; parentZ >= Math.max(self.minZ, zInt - maxParentLevels); parentZ--) {
-                const scale = Math.pow(2, zInt - parentZ)
+    self.requestTile = function(tiles, paths, z, y, x) {
+        const path = paths[z]?.[y]?.[x]
+        if (!path) return null
+        const existing = tiles[z][y][x]
+        if (existing) return existing
+        const image = new Image()
+        if (!_local_) image.crossOrigin = "anonymous"
+        image.onload = function() {
+            if (self.tileFrame !== null) return
+            self.tileFrame = requestAnimationFrame(function() {
+                self.tileFrame = null
+                self.renderMap()
+            })
+        }
+        image.src = `${_tileRoot_}/${self.v}/${path}/${z}/${z},${y},${x}.jpg`
+        tiles[z][y][x] = image
+        return image
+    }
+
+    self.renderMap = function() {
+        if (self.mapMode !== "gta" || self.dimension === "3d") return
+        const gpu = self.gpuTiles
+        if (gpu) gpu.begin()
+        else self.context.clearRect(0, 0, self.canvas.width, self.canvas.height)
+
+        function drawTile(image, source, rect) {
+            if (gpu) gpu.draw(image, source, rect)
+            else if (source) self.context.drawImage(image, ...source, ...rect)
+            else self.context.drawImage(image, ...rect)
+        }
+
+        function tryDrawParentTile(x, y, rect) {
+            for (let parentZ = zInt - 1; parentZ >= self.minZ; parentZ--) {
+                const scale = 2 ** (zInt - parentZ)
                 const parentX = Math.floor(x / scale)
                 const parentY = Math.floor(y / scale)
-                const parentRows = tiles[parentZ]
-                if (!parentRows || !parentRows[parentY] || !parentRows[parentY][parentX]) {
-                    continue
-                }
-                const parentImg = parentRows[parentY][parentX]
-                if (!parentImg.complete || parentImg.naturalWidth === 0) {
-                    continue
-                }
-                const srcSize = self.tileSize / scale
-                const srcX = (x - parentX * scale) * srcSize
-                const srcY = (y - parentY * scale) * srcSize
-                self.context.drawImage(
-                    parentImg,
-                    srcX, srcY, srcSize, srcSize,
-                    tx, ty, tileSize, tileSize
-                )
-                return true
+                const parent = self.requestTile(tiles, tilePaths, parentZ, parentY, parentX)
+                if (!parent?.complete || !parent.naturalWidth) continue
+                const sourceWidth = parent.naturalWidth / scale
+                const sourceHeight = parent.naturalHeight / scale
+                drawTile(parent, [(x - parentX * scale) * sourceWidth, (y - parentY * scale) * sourceHeight,
+                    sourceWidth, sourceHeight], rect)
+                return
             }
-            return false
         }
 
         const zInt = Math.min(Math.ceil(self.z), self.tileSetMaxZ[self.tileSet])
-        const mapSize = 1024 * Math.pow(2, self.z)
-        const mppx = mapSize / self.mapW
-        const cX = (self.x + self.zeroX) * mppx
-        const cY = (self.zeroY - self.y) * mppx
-        const offsetX = self.canvas.width / 2 - cX
-        const offsetY = self.canvas.height / 2 - cY
-        const tileSize = self.tileSize * Math.pow(2, self.z - zInt)
-
+        const pixelsPerMeter = 1 / self.getMppx()
+        const offsetX = self.canvas.width / 2 - (self.x + self.zeroX) * pixelsPerMeter
+        const offsetY = self.canvas.height / 2 - (self.zeroY - self.y) * pixelsPerMeter
+        const tileSize = self.tileSize * 2 ** (self.z - zInt)
         const [[x0, y0], [x1, y1]] = self.tileSetRanges[self.tileSet][zInt]
-
-        const minTx = Math.floor(-offsetX / tileSize)
-        const maxTx = Math.ceil((self.canvas.width - offsetX) / tileSize)
-        const minTy = Math.floor(-offsetY / tileSize)
-        const maxTy = Math.ceil((self.canvas.height - offsetY) / tileSize)
-
+        const minTx = Math.max(x0, Math.floor(-offsetX / tileSize))
+        const maxTx = Math.min(x1, Math.ceil((self.canvas.width - offsetX) / tileSize) - 1)
+        const minTy = Math.max(y0, Math.floor(-offsetY / tileSize))
+        const maxTy = Math.min(y1, Math.ceil((self.canvas.height - offsetY) / tileSize) - 1)
         const overlays = ["day", "satellite,1", "gtadb,1"].includes(self.tileSet) ? 0 : {4: 0, 5: 0, 6: self.tileOverlays}[self.v]
         const tiles = self.tiles[self.v][self.tileSet][overlays]
         const tilePaths = self.tilePaths[self.v][self.tileSet][overlays]
+        const baseScale = 2 ** (zInt - self.minZ)
 
-        for (let y = minTy; y <= maxTy; y++) {
-            for (let x = minTx; x <= maxTx; x++) {
-                const tx = offsetX + x * tileSize
-                const ty = offsetY + y * tileSize
-                if (x < x0 || x > x1 || y < y0 || y > y1) {
-                    self.context.clearRect(tx, ty, tileSize, tileSize)
-                    continue
+        try {
+            for (let y = minTy; y <= maxTy; y++) {
+                for (let x = minTx; x <= maxTx; x++) {
+                    const rect = [offsetX + x * tileSize, offsetY + y * tileSize, tileSize, tileSize]
+                    if (baseScale > 1) {
+                        self.requestTile(tiles, tilePaths, self.minZ, Math.floor(y / baseScale), Math.floor(x / baseScale))
+                    }
+                    const image = self.requestTile(tiles, tilePaths, zInt, y, x)
+                    if (image?.complete && image.naturalWidth) drawTile(image, null, rect)
+                    else tryDrawParentTile(x, y, rect)
                 }
-                const img = tiles[zInt][y][x]
-                if (img.complete && img.naturalWidth > 0) {
-                    self.context.drawImage(img, tx, ty, tileSize, tileSize)
-                    continue
-                }
-                if (!img.src) {
-                    img.addEventListener("load", function() {
-                        requestAnimationFrame(function() {
-                            self.renderMap()
-                        })
-                    }, {once: true})
-                    const tilePath = tilePaths[zInt][y][x]
-                    img.src = `${_tileRoot_}/${self.v}/${tilePath}/${zInt}/${zInt},${y},${x}.jpg`
-                }
-                tryDrawParentTile(x, y, tx, ty)
             }
+        } catch (error) {
+            if (!gpu) throw error
+            console.warn("GPU tile rendering failed; using Canvas", error)
+            self.disableGpuTiles()
+            return self.renderMap()
         }
+        if (gpu) gpu.end()
         self.renderMarkers()
-
+        self.element.dispatchEvent(new CustomEvent("maprender"))
     }
 
     self.updateKeyboardNavigation = function(timestamp) {
@@ -1560,7 +1587,9 @@ gtadb.Maps = function(options) {
         self.canvas.style.display = isGta && !is3d ? "block" : "none"
         self.markersLayer.style.display = isGta && !is3d ? "block" : "none"
         self.googlemapsLayer.style.display = self.mapMode == "googlemaps" ? "block" : "none"
+        if (self.gpuTiles) self.gpuTiles.canvas.hidden = !isGta || is3d
         self.updateMap3dVisibility()
+        if (isGta && !is3d) self.renderMap()
     }
 
     self.setMapType = function(mapType) {

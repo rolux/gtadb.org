@@ -364,6 +364,7 @@
             scheduleHoverRender();
         });
         document.getElementById("markers").append(elements.categoryMarkers, elements.routeOverlay, elements.selectedPlaceMarkers);
+        gtadb.addPlaceLabels(state.map);
         elements.routeOverlay.addEventListener("mousedown", function(event) { event.stopPropagation(); });
         state.map.addEventListener("mapchange", renderRouteOverlay);
         state.map.addEventListener("mapchange", scheduleCategoryMarkers);
