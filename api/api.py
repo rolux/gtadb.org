@@ -37,8 +37,6 @@ GEO = gtageolib.load(os.path.join(GTAGEOLIB, "data"), land=True, routing=True, i
 GEO.search("")                                  # build the search index now, not on the first request
 GEO.router.walk = GEO.router.build_walk()       # and the walking network
 GEO.router.walk_goals = GEO.router.build_goals(GEO.router.walk)
-for maptype in gtageolib.STATIC_FILES:          # and the whole-map tiles of zoom 0 (8 s each, once)
-    GEO.static_map((-3300, 800), 0, (640, 640), maptype)
 
 with open(os.path.join(SITE_DIR, "map", "data", "6", "landmarks.json")) as f:
     LANDMARKS = json.load(f)                    # for the old /landmarks endpoint
