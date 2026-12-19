@@ -394,6 +394,10 @@ gtadb.Map3D = function(options) {
         uniform mat4 u_matrix;
         uniform vec2 u_viewport;
         uniform float u_size;
+        uniform float u_circle;   // 1: marker style "circle"
+        uniform float u_lift;     // circle: pixels from the point up to the circle's center
+        uniform vec3 u_eye;       // the camera (for the depth pull below)
+        uniform float u_depthPull;
 
         out vec2 v_local;
         flat out vec3 v_color;
@@ -407,9 +411,14 @@ gtadb.Map3D = function(options) {
             );
             vec2 offset = rotation * a_point * u_size;
             offset.y *= -1.0;
+            // the pin's center is 0.707 x size above its tip; a circle's center is u_lift above the point
+            if (u_circle > 0.5) offset.y += u_lift - 0.70710678 * u_size;
             vec4 clip = u_matrix * vec4(a_position, 1.0);
             clip.xy += offset * 2.0 / u_viewport * clip.w;
-            gl_Position = clip;
+            // depth from a point a little toward the camera (u_depthPull of the way): seen from above, the
+            // marker lies almost flat on the ground, and the terrain under it would cut into it
+            vec4 pulled = u_matrix * vec4(u_eye + (a_position - u_eye) * (1.0 - u_depthPull), 1.0);
+            gl_Position = vec4(clip.xy / clip.w * pulled.w, pulled.z, pulled.w);
             v_local = a_point + vec2(0.5);
             v_color = a_color;
             v_selected = a_selected;
@@ -420,11 +429,12 @@ gtadb.Map3D = function(options) {
         in vec2 v_local;
         flat in vec3 v_color;
         flat in float v_selected;
+        uniform float u_circle;
         out vec4 outColor;
 
         float markerShape(vec2 point) {
-            // Corner radii: bottom-right, top-right, bottom-left, top-left.
-            vec4 radii = vec4(0.0, 0.5, 0.5, 0.5);
+            // Corner radii: bottom-right, top-right, bottom-left, top-left (circle: all round).
+            vec4 radii = vec4(u_circle > 0.5 ? 0.5 : 0.0, 0.5, 0.5, 0.5);
             radii.xy = point.x > 0.0 ? radii.xy : radii.zw;
             radii.x = point.y > 0.0 ? radii.x : radii.y;
             vec2 distance = abs(point) - vec2(0.5) + radii.x;
@@ -449,6 +459,10 @@ gtadb.Map3D = function(options) {
     const markerUniforms = {
         matrix: gl.getUniformLocation(markerProgram, "u_matrix"),
         size: gl.getUniformLocation(markerProgram, "u_size"),
+        circle: gl.getUniformLocation(markerProgram, "u_circle"),
+        lift: gl.getUniformLocation(markerProgram, "u_lift"),
+        eye: gl.getUniformLocation(markerProgram, "u_eye"),
+        depthPull: gl.getUniformLocation(markerProgram, "u_depthPull"),
         viewport: gl.getUniformLocation(markerProgram, "u_viewport"),
     };
     self.markerVao = gl.createVertexArray();
@@ -1249,6 +1263,18 @@ gtadb.Map3D = function(options) {
         gl.uniformMatrix4fv(markerUniforms.matrix, false, matrix);
         gl.uniform2f(markerUniforms.viewport, self.width, self.height);
         gl.uniform1f(markerUniforms.size, 24);
+        // circle: centered on the point seen from above, its bottom on the point seen from the side
+        // (radius x cos(pitch)), so the ground in front never cuts off its lower half
+        const circle = self.markerStyle == "circle";
+        const lift = 12 * Math.max(0, Math.cos(self.pitch));
+        gl.uniform1f(markerUniforms.circle, circle ? 1 : 0);
+        gl.uniform1f(markerUniforms.lift, lift);
+        gl.uniform3fv(markerUniforms.eye, eye);
+        gl.uniform1f(markerUniforms.depthPull, 0.08);   // 8 % of the way to the camera
+        markers.forEach(function(marker) {
+            marker.hitY = circle ? marker.y - lift : marker.y;
+            marker.hitRadius = circle ? 14 : 22;
+        });
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.depthMask(false);
@@ -1312,6 +1338,7 @@ gtadb.Map3D = function(options) {
             self.loading.classList.toggle("grayscale", self.colorScheme == "grayscale");
         }
         if ("focused" in values) self.focused = values.focused;
+        if ("markerStyle" in values) self.markerStyle = values.markerStyle;
         if ("landmarks" in values) self.landmarks = values.landmarks;
         if ("currentLandmarks" in values) {
             self.currentLandmarks = values.currentLandmarks;
@@ -1535,7 +1562,7 @@ gtadb.Map3D = function(options) {
         for (let i = self.visibleMarkers.length - 1; i >= 0; i--) {
             const marker = self.visibleMarkers[i];
             if (
-                Math.hypot(marker.x - x, marker.y - y) <= 22
+                Math.hypot(marker.x - x, marker.hitY - y) <= marker.hitRadius
                 && markerHasLineOfSight(marker)
             ) return marker;
         }

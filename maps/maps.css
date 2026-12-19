@@ -99,6 +99,12 @@ canvas.grayscale {
     z-index: 100;
 }
 
+/* marker style "circle": the same marker, round, centered on the point instead of pointing at it */
+.circle-markers .marker {
+    border-radius: 50%;
+    margin-top: -8px;
+}
+
 .marker.selected {
     border: 2.5px solid rgb(255, 255, 255);
     height: 11px;

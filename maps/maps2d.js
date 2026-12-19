@@ -17,19 +17,21 @@
             struct View { center: vec2f, viewport: vec2f, ppm: f32, selected: f32, pad: vec2f }
             @group(0) @binding(0) var<uniform> view: View;
             const corners = array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1));
-            struct PinOut { @builtin(position) position: vec4f, @location(0) local: vec2f, @location(1) @interpolate(flat) color: vec3f }
+            struct PinOut { @builtin(position) position: vec4f, @location(0) local: vec2f, @location(1) @interpolate(flat) color: vec3f, @location(2) @interpolate(flat) circle: f32 }
             @vertex fn pinVertex(@builtin(vertex_index) vertex: u32, @location(0) point: vec2f, @location(1) color: vec3f, @location(2) index: f32) -> PinOut {
                 var out: PinOut;
                 out.local = corners[vertex] * 8.0;
                 let rotated = vec2f(out.local.x-out.local.y,out.local.x+out.local.y) * 0.70710678118;
-                let screen = (point-view.center)*vec2f(1,-1)*view.ppm + vec2f(0,-11.314) + rotated;
+                // pin: the tip at the point; circle (view.pad.x = 1): the center at the point
+                let screen = (point-view.center)*vec2f(1,-1)*view.ppm + select(vec2f(0,-11.314),vec2f(0),view.pad.x>0.5) + rotated;
                 out.position = vec4f(screen/view.viewport*vec2f(2,-2),0,1);
                 if (index == view.selected) { out.position = vec4f(3,3,0,1); }
                 out.color = color;
+                out.circle = view.pad.x;
                 return out;
             }
             @fragment fn pinFragment(in: PinOut) -> @location(0) vec4f {
-                let radius = select(8.0,0.0,in.local.x>0.0 && in.local.y>0.0);
+                let radius = select(8.0,0.0,in.local.x>0.0 && in.local.y>0.0 && in.circle<0.5);
                 let q = abs(in.local)-vec2f(8)+radius;
                 let distance = min(max(q.x,q.y),0.0)+length(max(q,vec2f(0)))-radius;
                 let aa = max(fwidth(distance),0.25);
@@ -106,7 +108,7 @@
                 const width=Math.round(map.canvas.width*ratio),height=Math.round(map.canvas.height*ratio);
                 if (canvas.width!==width || canvas.height!==height) {canvas.width=width;canvas.height=height;}
                 frame++;
-                device.queue.writeBuffer(uniform,0,new Float32Array([map.x,map.y,map.canvas.width,map.canvas.height,1/map.getMppx(),selected,0,0]));
+                device.queue.writeBuffer(uniform,0,new Float32Array([map.x,map.y,map.canvas.width,map.canvas.height,1/map.getMppx(),selected,map.markerStyle=="circle"?1:0,0]));
                 const data=new Float32Array(tiles.length*8);
                 tiles.forEach(function(tile,index) {data.set(tile.rect.concat(tile.uv),index*8);});
                 if (!tileBuffer || data.byteLength>tileCapacity) {
@@ -150,24 +152,28 @@
         uniform vec2 viewport;
         uniform float pixelsPerMeter;
         uniform float selected;
+        uniform float circle;
         out vec2 local;
         flat out vec3 fillColor;
+        flat out float circleStyle;
         void main() {
             local = corner * 8.0;
             vec2 rotated = vec2(local.x-local.y, local.x+local.y) * 0.70710678118;
             vec2 screen = (position-center) * vec2(1.0,-1.0) * pixelsPerMeter;
-            screen += vec2(0.0,-11.314) + rotated;
+            screen += (circle > 0.5 ? vec2(0.0) : vec2(0.0,-11.314)) + rotated;   // pin: tip at the point; circle: center
             gl_Position = vec4(screen / viewport * vec2(2.0,-2.0),0.0,1.0);
             if (index == selected) gl_Position = vec4(3.0,3.0,0.0,1.0);
             fillColor = color;
+            circleStyle = circle;
         }`;
     const fragmentSource = `#version 300 es
         precision highp float;
         in vec2 local;
         flat in vec3 fillColor;
+        flat in float circleStyle;
         out vec4 result;
         void main() {
-            float radius = local.x > 0.0 && local.y > 0.0 ? 0.0 : 8.0;
+            float radius = local.x > 0.0 && local.y > 0.0 && circleStyle < 0.5 ? 0.0 : 8.0;
             vec2 q = abs(local) - vec2(8.0) + radius;
             float distance = min(max(q.x,q.y),0.0) + length(max(q,0.0)) - radius;
             float aa = max(fwidth(distance),0.25);
@@ -176,7 +182,9 @@
             result = vec4(mix(vec3(1.0),fillColor,fill)*alpha,alpha);
         }`;
 
-    function pinContains(dx, dy) {
+    // dx, dy: pixels from the landmark (y down). circle: a circle of radius 8 around it; else the pin above it
+    function pinContains(dx, dy, circle) {
+        if (circle) return Math.hypot(dx, dy) <= 8;
         const x = (dx + dy + 11.314) * Math.SQRT1_2;
         const y = (-dx + dy + 11.314) * Math.SQRT1_2;
         const radius = x > 0 && y > 0 ? 0 : 8;
@@ -273,7 +281,7 @@
             gl.vertexAttribDivisor(location, 1);
         }
         const uniforms = {};
-        for (const name of ["center", "viewport", "pixelsPerMeter", "selected"]) uniforms[name] = gl.getUniformLocation(program, name);
+        for (const name of ["center", "viewport", "pixelsPerMeter", "selected", "circle"]) uniforms[name] = gl.getUniformLocation(program, name);
         map.markersLayer.prepend(canvas);
         const cellSize = 512;
         let records = [], byId = new Map(), grid = new Map(), hover = null, mouseDown = false;
@@ -319,7 +327,7 @@
                         const point = positionOf(record.landmark);
                         const dx = (wx - point[0]) / mppx;
                         const dy = (point[1] - wy) / mppx;
-                        if (!pinContains(dx, dy)) continue;
+                        if (!pinContains(dx, dy, map.markerStyle == "circle")) continue;
                         if (record.landmark.id === map.l) return record;
                         if (!result || record.index > result.index) result = record;
                     }
@@ -388,6 +396,7 @@
                     gl.uniform2f(uniforms.viewport,map.canvas.width,map.canvas.height);
                     gl.uniform1f(uniforms.pixelsPerMeter,1/map.getMppx());
                     gl.uniform1f(uniforms.selected,selected ? selected.index : -1);
+                    gl.uniform1f(uniforms.circle,map.markerStyle=="circle" ? 1 : 0);
                     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
                     gl.drawArraysInstanced(gl.TRIANGLES,0,6,records.length);
                     gl.bindVertexArray(null);
@@ -489,6 +498,7 @@ gtadb.Maps = function(options) {
         maxY: 16000,
         minZ: 0,
         maxZ: 7,
+        markerStyle: "pin",   // "pin" (anchored at its tip) or "circle" (anchored at its center)
         zeroX: 16384,
         zeroY: 16384,
         tileSize: 256,
@@ -779,6 +789,14 @@ gtadb.Maps = function(options) {
         if ("maxZ" in options) {
             self.maxZ = options.maxZ
         }
+        if ("markerStyle" in options) {
+            self.markerStyle = options.markerStyle
+            self.element.classList.toggle("circle-markers", self.markerStyle == "circle")
+            self.renderMarkers()
+            ;[self.map3d, self.map3dflat].filter(Boolean).forEach(function(map3d) {
+                map3d.set({markerStyle: self.markerStyle})
+            })
+        }
         if ("editing" in options) {
             self.editing = options.editing
         }
@@ -972,6 +990,7 @@ gtadb.Maps = function(options) {
 
         self.element = document.createElement("div")
         self.element.id = "map"
+        self.element.classList.toggle("circle-markers", self.markerStyle == "circle")
         that.element = self.element
         self.canvas = document.createElement("canvas")
         self.canvas.id = "canvas"
@@ -2091,6 +2110,7 @@ gtadb.Maps = function(options) {
             map3d.set({
                 colorScheme: self.colorScheme,
                 focused: self.focused,
+                markerStyle: self.markerStyle,
                 landmarks: self.landmarks,
                 currentLandmarks: self.currentLandmarks,
                 selected: self.l,

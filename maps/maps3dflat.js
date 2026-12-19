@@ -155,6 +155,7 @@ gtadb.Map3DFlat = function(options) {
             self.scene.classList.toggle("grayscale", self.colorScheme == "grayscale");
         }
         if ("focused" in options) self.focused = options.focused;
+        if ("markerStyle" in options) self.markerStyle = options.markerStyle;
         if ("landmarks" in options) {
             self.landmarks = options.landmarks;
             self.landmarksById = self.landmarks.reduce(function(a, landmark) {
@@ -546,10 +547,27 @@ gtadb.Map3DFlat = function(options) {
             return a.y - b.y;
         }).forEach(function(marker) {
             const selected = marker.landmark.id == self.l;
-            drawMarkerPin(ctx, marker.x, marker.y, marker.landmark.color, selected);
+            if (self.markerStyle == "circle") {
+                // as in maps3d.js: centered from above, its bottom on the point from the side
+                marker.lift = 12 * Math.max(0, Math.cos(self.pitch));
+                drawMarkerCircle(ctx, marker.x, marker.y - marker.lift, marker.landmark.color, selected);
+            } else {
+                drawMarkerPin(ctx, marker.x, marker.y, marker.landmark.color, selected);
+            }
         });
         self.visibleMarkers = markers;
     };
+    function drawMarkerCircle(ctx, x, y, color, selected) {
+        ctx.save();
+        ctx.fillStyle = "#" + color;
+        ctx.strokeStyle = "rgb(255,255,255)";
+        ctx.lineWidth = selected ? 4 : 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 12, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
     function drawMarkerPin(ctx, x, y, color, selected) {
         const size = 24;
         const border = selected ? 4 : 2;
@@ -718,7 +736,8 @@ gtadb.Map3DFlat = function(options) {
         const y = (clientY - rect.top) * (self.height / rect.height);
         for (let i = self.visibleMarkers.length - 1; i >= 0; i--) {
             const marker = self.visibleMarkers[i];
-            if (Math.hypot(marker.x - x, marker.y - y) <= 22) return marker;
+            const circle = marker.lift !== undefined;
+            if (Math.hypot(marker.x - x, marker.y - (circle ? marker.lift : 0) - y) <= (circle ? 14 : 22)) return marker;
         }
         return null;
     };

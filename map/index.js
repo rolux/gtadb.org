@@ -248,6 +248,10 @@ gtadb.Map = function() {
             "rgb",
             "grayscale"
         ],
+        markerStyles: [
+            "circle",
+            "pin"
+        ],
         markers: {},
         focus: "map",
         api: gtadb.API("api"),
@@ -321,6 +325,7 @@ gtadb.Map = function() {
             profileColor: "3f7703",
             theme: "light",
             colorScheme: "rgb",
+            markerStyle: "pin",
             tileOverlays: 0
         },
     }
@@ -446,6 +451,7 @@ gtadb.Map = function() {
                 self.initUI(self.landmarksData[self.v])
                 self.maps.set({
                     colorScheme: self.colorScheme,
+                    markerStyle: self.markerStyle,
                     currentLandmarks: self.currentLandmarks,
                     focused: self.focus == "map",
                     googlemaps: self.googlemaps,
@@ -1203,6 +1209,23 @@ gtadb.Map = function() {
             self.setMapType(this.value)
         })
         self.mapSettingsElement.appendChild(self.mapTypeSelect)
+
+        self.markerStyleSelect = document.createElement("select")
+        self.markerStyles.forEach(function(markerStyle) {
+            const element = document.createElement("option")
+            element.value = markerStyle
+            element.textContent = ("Marker style: " + markerStyle).toUpperCase()
+            element.selected = markerStyle == self.markerStyle
+            self.markerStyleSelect.appendChild(element)
+        })
+        self.markerStyleSelect.value = self.markerStyle
+        self.markerStyleSelect.addEventListener("change", function() {
+            this.blur()
+            self.markerStyle = this.value
+            self.setUserSettings()
+            self.maps.set({markerStyle: self.markerStyle})
+        })
+        self.mapSettingsElement.appendChild(self.markerStyleSelect)
 
         self.appearanceElement = document.createElement("div")
         self.appearanceElement.style.margin = "8px"
@@ -2675,6 +2698,7 @@ gtadb.Map = function() {
             sessionId: self.sessionId,
             theme: self.theme,
             colorScheme: self.colorScheme,
+            markerStyle: self.markerStyle,
             tileOverlays: self.tileOverlays,
             username: self.username
         }}))
@@ -2721,6 +2745,7 @@ gtadb.Map = function() {
         checked.sessionId = v.sessionId || ""
         checked.theme = self.themes.includes(v.theme) ? v.theme : self.defaults.theme
         checked.colorScheme = self.colorSchemes.includes(v.colorScheme) ? v.colorScheme : self.defaults.colorScheme
+        checked.markerStyle = self.markerStyles.includes(v.markerStyle) ? v.markerStyle : self.defaults.markerStyle
         checked.tileOverlays = v.tileOverlays ? 1 : 0
         checked.username = v.username || ""
         return checked
