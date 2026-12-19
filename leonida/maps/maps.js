@@ -310,6 +310,13 @@ gtadb.Maps = function(options) {
     that.set = function(options) {
         options = options || {}
 
+        if ("showBuildings" in options) {
+            self.showBuildings = options.showBuildings
+        }
+        if ("iconLandmarks" in options) {
+            self.iconLandmarks = options.iconLandmarks
+        }
+
         if ("focused" in options) {
             self.focused = options.focused
         }
@@ -544,6 +551,7 @@ gtadb.Maps = function(options) {
             try {
                 map3d = Map3d({
                     buildings: self.buildings,
+                    showBuildings: self.showBuildings,
                     focused: self.focused,
                     getElevation: that.getElevation,
                     landmarks: self.landmarks,
@@ -568,7 +576,7 @@ gtadb.Maps = function(options) {
                 }))
             })
             map3d.addEventListener("select", function(e) {
-                self.setLandmark(e.detail.id)
+                if (!e.detail.icon) self.setLandmark(e.detail.id)
                 self.element.dispatchEvent(new CustomEvent("select", {detail: e.detail}))
             })
             function syncMap3dState(e) {
@@ -1599,11 +1607,13 @@ gtadb.Maps = function(options) {
                 return
             }
             map3d.set({
+                showBuildings: self.showBuildings,
                 colorScheme: self.colorScheme,
                 focused: self.focused,
                 landmarks: self.landmarks,
                 paths: self.paths,
                 currentLandmarks: self.currentLandmarks,
+                iconLandmarks: self.iconLandmarks,
                 selected: self.l,
                 tileSet: self.tileSet,
                 v: self.v,
@@ -1620,10 +1630,6 @@ gtadb.Maps = function(options) {
     }
 
     that.projectPoints = function(points) {
-        if (self.dimension == "3d") {
-            const active = self.getActiveMap3d()
-            return active.projectPoints ? active.projectPoints(points) : points.map(function() { return null })
-        }
         const mpp = self.getMppx()
         return points.map(function(point) {
             return [self.canvas.width / 2 + (point[0] - self.x) / mpp,

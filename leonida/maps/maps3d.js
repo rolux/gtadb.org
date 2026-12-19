@@ -390,60 +390,61 @@ gtadb.Map3D = function(options) {
         layout(location = 0) in vec2 a_point;
         layout(location = 1) in vec3 a_position;
         layout(location = 2) in vec3 a_color;
-        layout(location = 3) in float a_selected;
+        // Layer, symbol color mode, border shade, and size in framebuffer pixels.
+        layout(location = 3) in vec4 a_style;
 
         uniform mat4 u_matrix;
         uniform vec2 u_viewport;
-        uniform float u_size;
+        uniform float u_lift;
 
         out vec2 v_local;
         flat out vec3 v_color;
-        flat out float v_selected;
+        flat out vec3 v_style;
 
         void main() {
-            const float angle = 0.78539816339;
-            mat2 rotation = mat2(
-                cos(angle), sin(angle),
-                -sin(angle), cos(angle)
-            );
-            vec2 offset = rotation * a_point * u_size;
-            offset.y *= -1.0;
+            vec2 offset = (a_point + vec2(0.5)) * a_style.w;
+            offset.y = u_lift * a_style.w - offset.y;
             vec4 clip = u_matrix * vec4(a_position, 1.0);
             clip.xy += offset * 2.0 / u_viewport * clip.w;
             gl_Position = clip;
-            v_local = a_point + vec2(0.5);
+            v_local = a_point + vec2(1.0);
             v_color = a_color;
-            v_selected = a_selected;
+            v_style = a_style.xyz;
         }
     `, `#version 300 es
         precision highp float;
 
         in vec2 v_local;
         flat in vec3 v_color;
-        flat in float v_selected;
+        flat in vec3 v_style;
+        uniform highp sampler2DArray u_icons;
         out vec4 outColor;
 
-        float markerShape(vec2 point) {
-            return length(point) - 0.5;
-        }
-
         void main() {
-            float distance = markerShape(v_local);
+            bool icon = v_style.x >= 0.0;
+            vec2 centered = v_local - vec2(0.5);
+            vec2 corner = abs(centered) - vec2(0.5 - 4.0 / 24.0);
+            float distance = icon
+                ? length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) - 4.0 / 24.0
+                : length(centered) - 0.5;
             float antialias = fwidth(distance);
             float alpha = 1.0 - smoothstep(-antialias, antialias, distance);
             if (alpha <= 0.0) discard;
-            float border = 2.0 / 24.0;
-            float fill = 1.0 - smoothstep(
-                -border - antialias,
-                -border + antialias,
-                distance
-            );
-            outColor = vec4(mix(vec3(1.0), v_color, fill), alpha);
+            float border = (icon ? 1.0 : 2.0) / 24.0;
+            float fill = 1.0 - smoothstep(-border - antialias, -border + antialias, distance);
+            vec3 color = mix(vec3(v_style.z), v_color, fill);
+            if (icon) {
+                vec4 symbol = texture(u_icons, vec3(v_local, v_style.x));
+                vec3 ink = v_style.y < 0.5 ? vec3(0.0) : v_style.y > 1.5 ? vec3(1.0) : symbol.rgb;
+                color = mix(color, ink, symbol.a * fill);
+            }
+            outColor = vec4(color, alpha);
         }
     `);
     const markerUniforms = {
         matrix: gl.getUniformLocation(markerProgram, "u_matrix"),
-        size: gl.getUniformLocation(markerProgram, "u_size"),
+        icons: gl.getUniformLocation(markerProgram, "u_icons"),
+        lift: gl.getUniformLocation(markerProgram, "u_lift"),
         viewport: gl.getUniformLocation(markerProgram, "u_viewport"),
     };
     self.markerVao = gl.createVertexArray();
@@ -458,7 +459,7 @@ gtadb.Map3D = function(options) {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, self.markerInstanceBuffer);
-    const markerStride = 7 * Float32Array.BYTES_PER_ELEMENT;
+    const markerStride = 10 * Float32Array.BYTES_PER_ELEMENT;
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, markerStride, 0);
     gl.vertexAttribDivisor(1, 1);
@@ -475,7 +476,7 @@ gtadb.Map3D = function(options) {
     gl.enableVertexAttribArray(3);
     gl.vertexAttribPointer(
         3,
-        1,
+        4,
         gl.FLOAT,
         false,
         markerStride,
@@ -1320,7 +1321,6 @@ gtadb.Map3D = function(options) {
         const promise = Promise.all([
             loadHeight(version),
             preloadBaseTiles(version, tileSet),
-            loadWireframes(version),
         ])
             .then(function(results) {
                 if (revision !== self.loadRevision) return;
@@ -1471,10 +1471,50 @@ gtadb.Map3D = function(options) {
         gl.disable(gl.BLEND);
     }
 
+    const iconTexture = gl.createTexture();
+    const iconLayers = new Map();
+    const iconLayerSize = 64;
+    const iconLayerLimit = Math.min(256, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS));
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, iconTexture);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, iconLayerSize, iconLayerSize, iconLayerLimit);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    function iconLayer(url) {
+        if (iconLayers.has(url)) return iconLayers.get(url);
+        const layer = iconLayers.size + 1; // layer zero is the blank icon
+        if (layer >= iconLayerLimit) return 0;
+        iconLayers.set(url, layer);
+        const image = new Image();
+        image.crossOrigin = "anonymous";
+        image.onload = function() {
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = iconLayerSize;
+            const context = canvas.getContext("2d");
+            const inset = iconLayerSize * 2 / 24;
+            const size = iconLayerSize - 2 * inset;
+            context.drawImage(image, inset, inset, size, size);
+            const pixels = context.getImageData(0, 0, iconLayerSize, iconLayerSize).data;
+            gl.bindTexture(gl.TEXTURE_2D_ARRAY, iconTexture);
+            gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, iconLayerSize, iconLayerSize, 1,
+                gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels.buffer));
+            that.render();
+        };
+        image.onerror = function() {
+            console.warn("Could not load a 3D place icon", url);
+        };
+        image.src = url;
+        return layer;
+    }
+
     function renderMarkers(matrix, eye) {
+        const lift = 0.5 * Math.max(0, Math.cos(self.pitch));
+        const iconSize = 24 * (1 + clamp(self.z, 0, 9) / 9) * Math.min(2, window.devicePixelRatio || 1);
         self.ctx.clearRect(0, 0, self.width, self.height);
         const markers = [];
-        self.currentLandmarks.forEach(function(landmark) {
+        self.currentLandmarks.concat(self.iconLandmarks || []).forEach(function(landmark) {
             if (landmark.igCoordinates === null) return;
             const [x, y] = landmark.igCoordinates;
             const rawElevation = sampleElevation(x, y);
@@ -1484,35 +1524,44 @@ gtadb.Map3D = function(options) {
             const point = transformPoint(matrix, position);
             if (point[2] < -1 || point[2] > 1) return;
             const sx = (point[0] * 0.5 + 0.5) * self.width;
-            const sy = (-point[1] * 0.5 + 0.5) * self.height;
-            if (sx < -24 || sx > self.width + 24 || sy < -24 || sy > self.height + 24) return;
+            const size = landmark.icon ? iconSize : 24;
+            const sy = (-point[1] * 0.5 + 0.5) * self.height - lift * size;
+            if (sx < -size || sx > self.width + size || sy < -size || sy > self.height + size) return;
             const delta = subtract(position, eye);
             markers.push({
                 color: markerColor(landmark.color),
                 distance: dot(delta, delta),
-                elevation: elevation + 0.8,
                 landmark: landmark,
                 position: position,
-                worldX: x,
-                worldY: y,
+                depth: point[2],
+                size: size,
                 x: sx,
                 y: sy,
             });
         });
-        markers.sort(function(a, b) { return b.distance - a.distance; });
-        const instances = new Float32Array(markers.length * 7);
+        markers.sort(function(a, b) {
+            return Number(Boolean(a.landmark.selected)) - Number(Boolean(b.landmark.selected)) || b.distance - a.distance;
+        });
+        const instances = new Float32Array(markers.length * 10);
         markers.forEach(function(marker, index) {
-            const offset = index * 7;
+            const offset = index * 10;
+            const landmark = marker.landmark;
             instances.set(marker.position, offset);
             instances.set(marker.color, offset + 3);
-            instances[offset + 6] = marker.landmark.id == self.l ? 1 : 0;
+            instances[offset + 6] = landmark.icon ? iconLayer(landmark.icon) : -1;
+            instances[offset + 7] = landmark.iconMode || 0;
+            instances[offset + 8] = !landmark.icon || landmark.selected ? 1 : 0;
+            instances[offset + 9] = marker.size;
         });
         gl.bindBuffer(gl.ARRAY_BUFFER, self.markerInstanceBuffer);
         gl.bufferData(gl.ARRAY_BUFFER, instances, gl.DYNAMIC_DRAW);
         gl.useProgram(markerProgram);
         gl.uniformMatrix4fv(markerUniforms.matrix, false, matrix);
         gl.uniform2f(markerUniforms.viewport, self.width, self.height);
-        gl.uniform1f(markerUniforms.size, 24);
+        gl.uniform1f(markerUniforms.lift, lift);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, iconTexture);
+        gl.uniform1i(markerUniforms.icons, 0);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.depthMask(false);
@@ -1526,14 +1575,17 @@ gtadb.Map3D = function(options) {
 
     function markerHasLineOfSight(marker) {
         if (marker.hasLineOfSight !== undefined) return marker.hasLineOfSight;
-        const eye = cameraEye();
+        marker.hasLineOfSight = terrainLineOfSight(marker.position, cameraEye());
+        return marker.hasLineOfSight;
+    }
+
+    function terrainLineOfSight(position, eye) {
         const eyeWorldY = -eye[2];
-        const dx = marker.worldX - eye[0];
-        const dy = marker.worldY - eyeWorldY;
-        const dz = marker.elevation - eye[1];
+        const dx = position[0] - eye[0];
+        const dy = -position[2] - eyeWorldY;
+        const dz = position[1] - eye[1];
         const horizontalDistance = Math.hypot(dx, dy);
         const steps = Math.max(1, Math.ceil(horizontalDistance / height.pixelMeters));
-        marker.hasLineOfSight = true;
         for (let step = 1; step < steps; step++) {
             const amount = step / steps;
             const x = eye[0] + dx * amount;
@@ -1543,12 +1595,10 @@ gtadb.Map3D = function(options) {
                 || y < height.minY || y > height.maxY
             ) continue;
             const lineElevation = eye[1] + dz * amount;
-            if (sampleElevation(x, y) > lineElevation + 0.15) {
-                marker.hasLineOfSight = false;
-                break;
-            }
+            const elevation = sampleElevation(x, y);
+            if (elevation !== null && elevation > lineElevation + 0.15) return false;
         }
-        return marker.hasLineOfSight;
+        return true;
     }
 
     that.get = function() {
@@ -1576,6 +1626,8 @@ gtadb.Map3D = function(options) {
             self.loading.classList.toggle("grayscale", self.colorScheme == "grayscale");
         }
         if ("focused" in values) self.focused = values.focused;
+        if ("showBuildings" in values) self.showBuildings = values.showBuildings;
+        if ("iconLandmarks" in values) self.iconLandmarks = values.iconLandmarks;
         if ("landmarks" in values) self.landmarks = values.landmarks;
         if ("paths" in values) self.paths = values.paths;
         if ("currentLandmarks" in values) {
@@ -1613,6 +1665,11 @@ gtadb.Map3D = function(options) {
         self.element.style.display = "block";
         that.onResize(false);
         ensureLoaded().then(that.render);
+        if (self.showBuildings && self.v === 6 && !self.wireframePromise) {
+            loadWireframes(self.v).then(that.render).catch(function(error) {
+                console.warn("Could not load building geometry", error);
+            });
+        }
     };
     that.hide = function() {
         self.visible = false;
@@ -1646,19 +1703,6 @@ gtadb.Map3D = function(options) {
             if (render !== false) that.render();
         }
     };
-    that.projectPoints = function(points) {
-        const matrix = viewProjection();
-        const rect = self.scene.getBoundingClientRect();
-        return points.map(function(point) {
-            const elevation = sampleElevation(point[0], point[1]);
-            if (elevation === null) return null;
-            const projected = transformPoint(matrix, worldToGl(point[0], point[1], Math.max(0, elevation) + 0.8));
-            if (projected[2] < -1 || projected[2] > 1) return null;
-            return [rect.left + (projected[0] * 0.5 + 0.5) * rect.width,
-                rect.top + (-projected[1] * 0.5 + 0.5) * rect.height];
-        });
-    };
-
     that.render = function() {
         if (!self.visible || !self.loaded || !self.surfaceDefinition) return;
         if (self.renderPending) return;
@@ -1723,7 +1767,7 @@ gtadb.Map3D = function(options) {
             gl.bindVertexArray(null);
             gl.disable(gl.POLYGON_OFFSET_FILL);
             evictTiles();
-            renderWireframes(matrix);
+            if (self.showBuildings) renderWireframes(matrix);
             renderPaths(matrix);
             renderMarkers(matrix, eye);
             self.element.dispatchEvent(new CustomEvent("maprender"));
@@ -1753,11 +1797,12 @@ gtadb.Map3D = function(options) {
         self.focused = true;
         const hit = that.markerAt(event.clientX, event.clientY);
         if (hit) {
-            if (hit.landmark.id != self.l) {
+            const icon = Boolean(hit.landmark.icon);
+            if (!icon && hit.landmark.id != self.l) {
                 that.selectLandmark(hit.landmark.id);
             }
             self.element.dispatchEvent(new CustomEvent("select", {
-                detail: {id: hit.landmark.id, metaKey: event.metaKey}
+                detail: {id: hit.landmark.id, icon, metaKey: event.metaKey}
             }));
             return;
         }
@@ -1808,16 +1853,29 @@ gtadb.Map3D = function(options) {
         document.addEventListener("mousemove", onMousemove);
         document.addEventListener("mouseup", onMouseup);
     };
-    that.markerAt = function(clientX, clientY) {
+    that.markerAt = function(clientX, clientY, ground) {
         const rect = self.overlay.getBoundingClientRect();
         const x = (clientX - rect.left) * self.width / rect.width;
         const y = (clientY - rect.top) * self.height / rect.height;
+        let terrainDepth;
         for (let i = self.visibleMarkers.length - 1; i >= 0; i--) {
             const marker = self.visibleMarkers[i];
-            if (
-                Math.hypot(marker.x - x, marker.y - y) <= 22
-                && markerHasLineOfSight(marker)
-            ) return marker;
+            if (!marker.landmark.icon) {
+                if (Math.hypot(marker.x - x, marker.y - y) <= 22 && markerHasLineOfSight(marker)) return marker;
+                continue;
+            }
+            const corner = marker.size * 4 / 24;
+            const inset = marker.size / 2 - corner;
+            const dx = Math.max(0, Math.abs(marker.x - x) - inset);
+            const dy = Math.max(0, Math.abs(marker.y - y) - inset);
+            if (Math.hypot(dx, dy) > corner) continue;
+            if (terrainDepth === undefined) {
+                if (ground === undefined) ground = terrainPoint(clientX, clientY);
+                terrainDepth = ground
+                    ? transformPoint(viewProjection(), worldToGl(ground.x, ground.y, ground.z))[2]
+                    : Infinity;
+            }
+            if (marker.depth <= terrainDepth) return marker;
         }
         return null;
     };
@@ -1829,11 +1887,11 @@ gtadb.Map3D = function(options) {
             self.mousemoveFrame = null;
             if (!self.mousePosition) return;
             const [clientX, clientY] = self.mousePosition;
+            const point = terrainPoint(clientX, clientY);
             self.element.classList.toggle(
                 "marker-hover",
-                Boolean(that.markerAt(clientX, clientY))
+                Boolean(that.markerAt(clientX, clientY, point))
             );
-            const point = terrainPoint(clientX, clientY);
             self.element.dispatchEvent(new CustomEvent("mapmousemove", {
                 detail: point || {x: null, y: null, z: null},
             }));

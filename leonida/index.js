@@ -7,6 +7,9 @@
     const STYLE_OPTIONS = {Terrain: "day", Satellite: "satellite,1"};
     const MARKER_COLOR = "ff00ff";
     const SELECTED_COLOR = "0080ff";
+    const categoryStyle = getComputedStyle(document.documentElement);
+    const ENTERABLE_COLOR = categoryStyle.getPropertyValue("--category-enterable").trim();
+    const OTHER_CATEGORY_COLOR = categoryStyle.getPropertyValue("--category-other").trim();
     // gtageolib (gtadb.org/gtageolib): geocoding, search, places, categories, icons; routing and static
     // map previews come from the API (api.gtadb.org, or the local one at port 8081)
     const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -37,24 +40,27 @@
         route: null, routePlaces: [], pendingRoutePlaces: [], routing: false, selected: null, selectedWaypoint: null,
         syncedDimension: null, syncedRoute: null, waypoints: [],
         geoReady: false, pointerInPanel: false, mapPointerStart: null, preferencesOpen: false,
-        preferences: {buildings: "wireframes", view: "2d", showBuildings: "on", style: "Terrain", distance: "miles", duration: "real-life", car: true, bus: false, metro: false, train: false, ...DEFAULT_VIEW},
+        preferences: {buildings: "wireframes", view: "2d", buildingVisibility: "off", style: "Terrain", distance: "miles", duration: "real-life", car: true, bus: false, metro: false, train: false, ...DEFAULT_VIEW},
         selectedStep: null,
         syncedSelectedStep: null,
     };
 
+    function formatQuantity(value, unit) {
+        return `${value.toLocaleString("en-US")}\u00a0${unit}`;
+    }
+
     function formatUnit(value, unit, plural = `${unit}s`) {
-        const name = value === 1 ? unit : plural;
-        return `${value.toLocaleString("en-US")}\u00a0${name}`;
+        return formatQuantity(value, value === 1 ? unit : plural);
     }
 
     function formatDistance(meters) {
         if (state.preferences.distance === "miles") {
             const feet = meters * 3.28084;
             const miles = feet / 5280;
-            return miles >= 0.1 ? formatUnit(Number(miles.toFixed(1)), "mile")
-                : formatUnit(Math.round(feet), "foot", "feet");
+            return miles >= 0.1 ? formatQuantity(Number(miles.toFixed(1)), "mi")
+                : formatQuantity(Math.round(feet), "ft");
         }
-        return formatUnit(Math.round(meters), "meter");
+        return formatQuantity(Math.round(meters), "m");
     }
 
     function formatDuration(seconds) {
@@ -63,9 +69,9 @@
         const minutes = Math.floor(rounded % 3600 / 60);
         const remainder = rounded % 60;
         return [
-            hours ? formatUnit(hours, "hour") : "",
-            minutes ? formatUnit(minutes, "minute") : "",
-            remainder ? formatUnit(remainder, "second") : "",
+            hours ? formatQuantity(hours, "h") : "",
+            minutes ? formatQuantity(minutes, "min") : "",
+            remainder ? formatQuantity(remainder, "sec") : "",
         ].filter(Boolean).join(" ");
     }
 
@@ -151,7 +157,6 @@
         const chrome = elements.photoViewer.scrollHeight - elements.expandedPhoto.offsetHeight;
         const width = Math.min(availableWidth, Math.max(1, availableHeight - chrome) * 16 / 9);
         elements.photoViewer.style.top = margin + "px";
-        elements.alternatePhotoButton.style.width = (elements.selectionImage.getBoundingClientRect().width || (panel.width - 32)) + "px";
         elements.photoViewer.style.width = width + "px";
         elements.photoViewer.style.left = (left + (availableWidth - width) / 2) + "px";
     }
@@ -170,25 +175,34 @@
         elements.alternatePhoto.alt = real ? "Real-life photo" : "In-game photo";
     }
 
+    function updatePhotoTitles() {
+        const image = photoOpener.querySelector("img");
+        const address = photoOpener.dataset.address;
+        const model = photoOpener.photoModel;
+        const swapped = photoMode === "real" && model?.game && model?.real && address;
+        const title = swapped ? address : image.alt;
+        const subtitle = swapped ? image.alt : address;
+        elements.photoName.textContent = elements.photoName.title = title;
+        elements.photoAddress.textContent = elements.photoAddress.title = subtitle;
+        elements.photoAddress.hidden = !subtitle;
+        elements.expandedPhoto.alt = title;
+    }
+
     function togglePhoto() {
         const model = photoOpener?.photoModel;
         if (!elements.photoViewer.open || !model?.game || !model?.real) return;
         photoMode = photoMode === "real" ? "game" : "real";
         elements.expandedPhoto.src = photoMode === "real" ? model.real : model.game;
+        updatePhotoTitles();
         updateAlternatePhoto();
     }
 
     function openPhoto(button) {
         const image = button.querySelector("img");
         photoOpener = button;
-        elements.photoName.textContent = image.alt;
-        elements.photoName.title = image.alt;
-        elements.photoAddress.textContent = button.dataset.address;
-        elements.photoAddress.title = button.dataset.address;
-        elements.photoAddress.hidden = !button.dataset.address;
-        elements.expandedPhoto.alt = image.alt;
         elements.expandedPhoto.src = image.src;
         photoMode = image.src.includes(",rl.jpg") ? "real" : "game";
+        updatePhotoTitles();
         updateAlternatePhoto();
         updatePhotoNavigation();
         if (!elements.photoViewer.open) {
@@ -288,8 +302,17 @@
         if (boardingPoint) {
             markers.push({id: "boarding-point", title: "", color: SELECTED_COLOR, igCoordinates: boardingPoint});
         }
+        const places = new Set(state.markerPlaces.map(record => record.place.id));
+        const iconLandmarks = state.categoryMarkers.concat(state.placeMarkers).map(function(marker) {
+            const selected = places.has(marker.place.id);
+            return {
+                id: marker.place.id, igCoordinates: marker.point, icon: marker.icon,
+                color: selected ? MARKER_COLOR : marker.enterable ? ENTERABLE_COLOR : OTHER_CATEGORY_COLOR,
+                selected, iconMode: selected ? (RECOLOR.has(marker.symbol) ? 2 : 1) : 0,
+            };
+        });
         state.map.set({
-            landmarks: markers, currentLandmarks: markers,
+            landmarks: markers, currentLandmarks: markers, iconLandmarks,
             selected: boardingPoint ? "boarding-point" : markers.some(function(marker) { return marker.id === `leonida-${markerIndex}`; }) ? `leonida-${markerIndex}` : null,
         });
         updateCategorySelection();
@@ -308,11 +331,11 @@
     }
 
     function initializeMap() {
-        const {buildings, view, style, x, y, z} = state.preferences;
+        const {buildings, buildingVisibility, view, style, x, y, z} = state.preferences;
         const tileSets = Object.values(STYLE_OPTIONS);
         state.dimension = view;
         state.map = gtadb.Maps({
-            buildings, clickToPan: false, focused: true, parentElement: document.body, v: 6, dimension: state.dimension,
+            buildings, showBuildings: buildingVisibility === "on", clickToPan: false, focused: true, parentElement: document.body, v: 6, dimension: state.dimension,
             mapMode: "gta", gta6: {x, y, z, tileSet: STYLE_OPTIONS[style], tileSets},
         });
         document.addEventListener("mousedown", function(event) {
@@ -343,7 +366,6 @@
         document.getElementById("markers").append(elements.categoryMarkers, elements.routeOverlay, elements.selectedPlaceMarkers);
         elements.routeOverlay.addEventListener("mousedown", function(event) { event.stopPropagation(); });
         state.map.addEventListener("mapchange", renderRouteOverlay);
-        state.map.addEventListener("maprender", scheduleCategoryMarkers);
         state.map.addEventListener("mapchange", scheduleCategoryMarkers);
         state.map.addEventListener("mapchangeend", () => {
             saveMapPosition();
@@ -366,6 +388,14 @@
         });
         state.map.addEventListener("select", event => {
             const id = event.detail?.id;
+            if (event.detail?.icon) {
+                const marker = state.categoryMarkers.concat(state.placeMarkers).find(marker => marker.place.id === id);
+                if (marker) {
+                    state.markerSelectedAt = performance.now();
+                    useCategoryPlace(marker.place);
+                }
+                return;
+            }
             if (id?.startsWith("leonida-")) {
                 if (performance.now() - state.markerSelectedAt < 300) return;
                 const record = state.markerPlaces[Number(id.slice("leonida-".length))];
@@ -429,13 +459,22 @@
         }
         elements.categoryPlaces.hidden = !state.category || Boolean(state.selected)
             || state.routing || state.preferencesOpen;
+        elements.categorySearch.hidden = !state.category || Boolean(state.selected) || state.routing || state.preferencesOpen;
         elements.searchView.hidden = state.preferencesOpen || state.routing || Boolean(state.category && !state.selected);
+        const backToCategory = Boolean(state.category && state.selected);
+        elements.searchClearButton.hidden = !state.selected;
+        elements.searchClearButton.textContent = backToCategory ? "←" : "×";
+        elements.searchClearButton.classList.toggle("back-symbol", backToCategory);
+        elements.searchClearButton.setAttribute("aria-label", backToCategory ? "Back to category results" : "Clear selection");
+        if (elements.categorySearch.hidden) closeSuggestions(elements.categoryInput, elements.categoryResults);
+        if (elements.searchView.hidden) closeSuggestions(elements.searchInput, elements.searchResults);
     }
 
     function useCategoryPlace(place) {
         if (!state.routing) {
             if (state.selected?.id === place.id) return;
             state.markerSelectedAt = performance.now();
+            hideSearchResults();
             selectPlace(place);
             return;
         }
@@ -463,11 +502,21 @@
         for (const marker of state.categoryMarkers.slice().sort(compareCategoryAddresses)) {
             const row = document.createElement("button");
             row.type = "button";
-            row.className = "itinerary-line itinerary-endpoint";
+            row.className = "category-place";
+            const icon = document.createElement("span");
+            icon.className = "category-place-icon";
+            icon.dataset.enterable = marker.element.dataset.enterable;
+            icon.appendChild(marker.element.firstElementChild.cloneNode());
+            const label = document.createElement("span");
             const title = document.createElement("strong");
             title.textContent = marker.place.name;
-            row.append(title, marker.place.rest ? ", " + marker.place.rest : "");
-            row.addEventListener("click", function() { centerOn(marker.place.point, 5); });
+            label.append(title, marker.place.rest ? ", " + marker.place.rest : "");
+            row.append(icon, label);
+            row.addEventListener("click", function() {
+                useCategoryPlace(marker.place);
+                centerOn(marker.place.point, 5);
+                elements.searchClearButton.focus();
+            });
             elements.categoryPlaces.appendChild(row);
         }
     }
@@ -491,7 +540,8 @@
             useCategoryPlace(place);
         });
         elements.categoryMarkers.appendChild(button);
-        return {element: button, point: place.point, place};
+        return {element: button, point: place.point, place, icon: image.src,
+            symbol: definition.icon, enterable: definition.enterable};
     }
 
     function iconDefinitionFor(place) {
@@ -537,8 +587,8 @@
         elements.categorySearch.hidden = true;
         elements.categoryInput.value = "";
         elements.categoryCount.textContent = "";
+        closeSuggestions(elements.categoryInput, elements.categoryResults);
         elements.categoryResults.replaceChildren();
-        elements.categoryResults.hidden = true;
         elements.categoryPlaces.replaceChildren();
         elements.categoryPlaces.hidden = true;
     }
@@ -548,12 +598,9 @@
         resetCategory();
         state.category = keyword;
         elements.categoryInput.value = keyword;
-        elements.searchInput.value = displayPlace(state.selected);
-        elements.searchClearButton.hidden = !state.selected;
         const matches = categoryMatches(keyword);
         elements.categoryCount.textContent = formatUnit(matches.length, "location");
         elements.categoryCount.hidden = false;
-        elements.categorySearch.hidden = state.preferencesOpen;
         for (const match of matches) {
             state.categoryMarkers.push(createPlaceMarker(match.place, match));
         }
@@ -563,7 +610,8 @@
     }
 
     function renderCategoryMarkers() {
-        elements.categoryMarkers.hidden = !(state.categoryMarkers.length || state.placeMarkers.length);
+        elements.categoryMarkers.hidden = state.dimension === "3d"
+            || !(state.categoryMarkers.length || state.placeMarkers.length);
         elements.selectedPlaceMarkers.hidden = elements.categoryMarkers.hidden;
         if (elements.categoryMarkers.hidden) return;
         const parent = state.map.getOverlayElement();
@@ -591,7 +639,8 @@
 
     let categoryFrame = null;
     function scheduleCategoryMarkers() {
-        if (!(state.categoryMarkers.length || state.placeMarkers.length) || categoryFrame !== null) return;
+        if (state.dimension === "3d" || !(state.categoryMarkers.length || state.placeMarkers.length)
+            || categoryFrame !== null) return;
         categoryFrame = requestAnimationFrame(function() {
             categoryFrame = null;
             renderCategoryMarkers();
@@ -611,18 +660,72 @@
         };
     }
 
-    function populateResults(query, container, onSelect, includeCategories = false) {
+    function populateResults(input, container, onSelect, includeCategories = false) {
+        const query = input.value;
         const items = [...(includeCategories ? categorySuggestions(query) : []),
             ...(query.trim() ? state.geo.search(query.trim(), 10) : [])].slice(0, 10);
-        renderResults(items, container, onSelect);
+        renderResults(items, input, container, onSelect);
     }
 
-    function renderResults(items, container, onSelect) {
+    function closeSuggestions(input, container) {
+        container.hidden = true;
+        input.setAttribute("aria-expanded", "false");
+        clearSuggestionHighlight(input, container);
+    }
+
+    function clearSuggestionHighlight(input, container) {
+        input.removeAttribute("aria-activedescendant");
+        container.removeAttribute("data-keyboard");
+        container.querySelector('[aria-selected="true"]')?.setAttribute("aria-selected", "false");
+    }
+
+    function bindSuggestions(input, container) {
+        input.setAttribute("role", "combobox");
+        input.setAttribute("aria-autocomplete", "list");
+        input.setAttribute("aria-controls", container.id);
+        input.setAttribute("aria-expanded", "false");
+        container.setAttribute("role", "listbox");
+        container.setAttribute("aria-label", "Suggestions");
+        container.addEventListener("mousedown", event => {
+            if (event.button === 0) event.preventDefault();
+        });
+        container.addEventListener("pointermove", event => {
+            if (event.movementX || event.movementY) clearSuggestionHighlight(input, container);
+        });
+        input.addEventListener("blur", () => closeSuggestions(input, container));
+        input.addEventListener("keydown", event => {
+            if (container.hidden || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            const options = Array.from(container.children);
+            const current = options.findIndex(option => option.id === input.getAttribute("aria-activedescendant"));
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                const index = current === -1 && step === -1 ? options.length - 1
+                    : Math.min(Math.max(current + step, 0), options.length - 1);
+                clearSuggestionHighlight(input, container);
+                const option = options[index];
+                container.setAttribute("data-keyboard", "");
+                input.setAttribute("aria-activedescendant", option.id);
+                option.setAttribute("aria-selected", "true");
+                option.scrollIntoView({block: "nearest"});
+            } else if (event.key === "Enter" && current !== -1) {
+                event.preventDefault();
+                options[current].click();
+            }
+        });
+    }
+
+    function renderResults(items, input, container, onSelect) {
+        clearSuggestionHighlight(input, container);
         container.replaceChildren();
         for (const item of items) {
             const button = document.createElement("button");
             button.className = "search-result";
             button.type = "button";
+            button.id = container.id + "-" + container.childElementCount;
+            button.tabIndex = -1;
+            button.setAttribute("role", "option");
+            button.setAttribute("aria-selected", "false");
             const title = document.createElement("span");
             // as on the card: the full address, and below it the real-life address (categories: the count)
             const place = item.type === "category" ? null : placeFromSearch(item);
@@ -634,27 +737,32 @@
             container.appendChild(button);
         }
         container.hidden = !items.length;
+        input.setAttribute("aria-expanded", String(!container.hidden));
     }
 
     function hideSearchResults() {
-        document.querySelectorAll(".search-results").forEach(result => { result.hidden = true; });
+        document.querySelectorAll('input[aria-controls]').forEach(input => {
+            closeSuggestions(input, document.getElementById(input.getAttribute("aria-controls")));
+        });
     }
 
     function renderCategorySearch() {
-        renderResults(categorySuggestions(elements.categoryInput.value, true).slice(0, 10), elements.categoryResults, function(category) {
+        renderResults(categorySuggestions(elements.categoryInput.value, true).slice(0, 10), elements.categoryInput, elements.categoryResults, function(category) {
             selectCategory(category.name);
         });
     }
 
     function renderMainSearch() {
-        populateResults(elements.searchInput.value, elements.searchResults, place => {
-            elements.searchResults.hidden = true;
+        populateResults(elements.searchInput, elements.searchResults, place => {
+            closeSuggestions(elements.searchInput, elements.searchResults);
             if (place.kind === "category") {
                 clearSelection();
-                return selectCategory(place.name);
+                if (state.category !== place.name) selectCategory(place.name);
+                return;
             }
-            elements.searchInput.value = displayPlace(place);
+            if (state.category && state.selected?.id !== place.id) resetCategory();
             selectPlace(place, true);
+            elements.searchInput.value = displayPlace(place);
         }, true);
     }
 
@@ -665,7 +773,7 @@
         const keepPhotoOpen = elements.photoViewer.open;
         state.selectedWaypoint = null;
         state.selected = place;
-        elements.searchInput.value = displayPlace(place);
+        elements.searchInput.value = state.category || displayPlace(place);
         elements.selectionName.textContent = displayPlace(place);
         elements.selectionImage.hidden = false;
         elements.selectionImage.classList.remove("empty");
@@ -675,12 +783,12 @@
         elements.selectionAddress.hidden = !place.address;
         elements.selectionAddress.textContent = place.address || "";
         elements.selectionCard.hidden = false;
-        elements.searchClearButton.hidden = false;
         updateMarkers();
         if (pan) state.map.set({x: place.point[0], y: place.point[1], z: 4});
     }
 
     function clearSelection() {
+        hideSearchResults();
         closePhoto();
         state.selectedWaypoint = null;
         state.selected = null;
@@ -691,8 +799,13 @@
         elements.selectionAddress.textContent = "";
         elements.selectionAddress.hidden = true;
         elements.selectionCard.hidden = true;
-        elements.searchClearButton.hidden = true;
         updateMarkers();
+    }
+
+    function clearPlaceAndFocus() {
+        clearSelection();
+        if (state.category) elements.categoryPlaces.querySelector("button")?.focus();
+        else elements.searchInput.focus();
     }
 
     function beginDirections(focusIndex = 1) {
@@ -727,12 +840,15 @@
             const input = document.createElement("input");
             input.type = "search";
             input.autocomplete = "off";
+            input.spellcheck = false;
             input.placeholder = waypointPlaceholder(index);
             input.value = displayPlace(place);
             input.setAttribute("aria-label", waypointPlaceholder(index));
             const results = document.createElement("div");
             results.className = "search-results";
+            results.id = "waypointResults-" + index;
             results.hidden = true;
+            bindSuggestions(input, results);
             input.addEventListener("focus", () => { state.activeWaypoint = index; });
             input.addEventListener("input", () => {
                 if (state.waypoints[index] && input.value !== displayPlace(state.waypoints[index])) {
@@ -742,12 +858,9 @@
                     updateMarkers();
                     updateDirectionActions();
                 }
-                populateResults(input.value, results, function(selected) {
-                    selectWaypointResult(index, selected);
-                }, true);
-            });
-            input.addEventListener("keydown", event => {
-                if (event.key === "Escape") results.hidden = true;
+                populateResults(input, results, function(selected) {
+                    setWaypoint(index, selected, true);
+                });
             });
             const remove = document.createElement("button");
             remove.type = "button";
@@ -777,21 +890,6 @@
     function focusWaypoint(index) {
         state.activeWaypoint = index;
         elements.waypointFields.querySelectorAll("input")[index]?.focus();
-    }
-
-    function selectWaypointResult(index, place) {
-        if (place.kind === "category") {
-            state.waypoints[index] = null;
-            state.selectedWaypoint = null;
-            state.activeWaypoint = index;
-            hideSearchResults();
-            renderWaypointFields(index);
-            updateDirectionActions();
-            renderItinerary();
-            selectCategory(place.name);
-            return;
-        }
-        setWaypoint(index, place, true);
     }
 
     function setWaypoint(index, place, pan = false) {
@@ -1025,7 +1123,9 @@
     function itineraryFromRoute(route) {
         const result = {points: route.polyline.points, dots: [], steps: [], stops: [],
             meters: route.distanceMeters, seconds: seconds(route.duration)};
-        let previousEnd = Date.parse(route.startTime);
+        const routeStart = Date.parse(route.startTime);
+        const elapsed = timestamp => (Date.parse(timestamp) - routeStart) / 1000;
+        let previousEnd = routeStart;
         route.legs.forEach(function(leg, legIndex) {
             result.dots.push(leg.startLocation);
             let previousMode = null;
@@ -1035,7 +1135,8 @@
                 const mode = transit ? VEHICLE_MODE[transit.transitLine.vehicle.type] : step.travelMode.toLowerCase();
                 const wait = (Date.parse(step.startTime) - previousEnd) / 1000;
                 if (transit && wait >= 0.5) {
-                    result.steps.push({mode: "wait", service: mode, meters: 0, seconds: wait, points: [step.startLocation]});
+                    result.steps.push({mode: "wait", service: mode, meters: 0, seconds: wait,
+                        start: (previousEnd - routeStart) / 1000, points: [step.startLocation]});
                 }
                 // a dot where the mode changes, but not right next to the start or the end (the short hop
                 // from the road or the grid to the place itself: the path is drawn, the dot left out)
@@ -1043,7 +1144,8 @@
                 if (previousMode !== null && (transit || previousMode !== mode) && !hop) result.dots.push(step.startLocation);
                 const points = step.polyline.points;
                 result.steps.push({
-                    mode, name: transit ? transit.transitLine.name : step.streetName || "",
+                    mode, transit: Boolean(transit), start: elapsed(step.startTime), end: elapsed(step.endTime),
+                    name: transit ? transit.transitLine.name : step.streetName || "",
                     meters: step.distanceMeters, seconds: seconds(step.staticDuration), points,
                     direction: bearing(points[0], points[points.length - 1]),
                     stops: transit && mode !== "ferry" ? transit.stopCount : 0,
@@ -1055,7 +1157,8 @@
                 previousEnd = Date.parse(step.endTime);
             }
             result.dots.push(leg.endLocation);
-            if (legIndex < route.legs.length - 1) result.stops.push({after: result.steps.length, waypoint: legIndex + 1});
+            if (legIndex < route.legs.length - 1) result.stops.push({after: result.steps.length, waypoint: legIndex + 1,
+                time: (previousEnd - routeStart) / 1000});
         });
         return result;
     }
@@ -1108,7 +1211,7 @@
         origin.type = "button";
         origin.className = "itinerary-line itinerary-endpoint itinerary-terminal";
         origin.classList.toggle("selected", state.selectedWaypoint === originIndex);
-        origin.append(terminalLine("Depart", originPlace, 0));
+        origin.append(itineraryCells(displayPlace(originPlace), 0));
         origin.dataset.waypoint = originIndex;
         origin.addEventListener("click", event => selectItinerary(
             origin, originPlace.point, originIndex >= 0 ? originIndex : null, event
@@ -1119,14 +1222,14 @@
             item.type = "button";
             item.className = "itinerary-line itinerary-step";
             item.classList.toggle("selected", stepIndex === state.selectedStep);
-            const dash = document.createElement("span");
-            dash.textContent = "·";
-            const text = document.createElement("span");
+            item.dataset.mode = step.mode;
+            item.classList.toggle("itinerary-transit", step.transit);
+            const text = document.createDocumentFragment();
             const duration = formatDuration(step.seconds);
             const details = step.mode === "wait" ? duration : `${formatDistance(step.meters)}, ${duration}`;
             if (step.mode === "wait") {
-                text.textContent = `Wait for the ${step.service} (${details})`;
-            } else if (step.stops || step.mode === "ferry") {
+                text.append(`Wait for the ${step.service} (${details})`);
+            } else if (step.transit) {
                 const line = document.createElement("strong");
                 line.textContent = step.mode === "ferry" ? "Ferry" : step.name === "AMLOCO" ? "Amloco" : step.name;
                 const stops = step.stops ? `${formatUnit(step.stops, "stop")}, ` : "";
@@ -1135,9 +1238,10 @@
             } else {
                 const action = step.mode === "drive" ? "Drive" : step.mode === "swim" ? "Swim" : "Walk";
                 const street = step.name ? ` ${step.mode === "walk" ? "along" : "on"} ${step.name}` : "";
-                text.textContent = `${action} ${step.direction}${street} (${details})`;
+                text.append(`${action} ${step.direction}${street} (${details})`);
             }
-            item.append(dash, text);
+            item.append(itineraryCells(text, step.transit || step.mode === "wait" ? step.start : null,
+                step.transit ? step.end : null));
             item.addEventListener("click", event => {
                 const selected = selectItinerary(item, null, null, event);
                 if (selected) fitPoints(step.points, step.mode === "wait" ? 7 : 5);
@@ -1153,7 +1257,7 @@
                 via.className = "itinerary-line itinerary-endpoint";
                 via.classList.toggle("selected", state.selectedWaypoint === viaIndex);
                 via.dataset.waypoint = viaIndex;
-                via.textContent = displayPlace(viaPlace);
+                via.append(itineraryCells(displayPlace(viaPlace), stop.time));
                 via.addEventListener("click", event => selectItinerary(
                     via, viaPlace.point, viaIndex >= 0 ? viaIndex : null, event
                 ));
@@ -1167,7 +1271,7 @@
         destination.className = "itinerary-line itinerary-endpoint itinerary-terminal";
         destination.classList.toggle("selected", state.selectedWaypoint === destinationIndex);
         destination.dataset.waypoint = destinationIndex;
-        destination.append(terminalLine("Arrive at", destinationPlace, state.route.seconds));
+        destination.append(itineraryCells(displayPlace(destinationPlace), state.route.seconds));
         destination.addEventListener("click", event => selectItinerary(
             destination, destinationPlace.point, destinationIndex >= 0 ? destinationIndex : null, event
         ));
@@ -1175,16 +1279,23 @@
         elements.routeStatus.textContent = `Total: ${formatDistance(state.route.meters)}, ${formatDuration(state.route.seconds)}`;
     }
 
-    // "· Depart **Hank's Waffles** at 9:41 PM", "· Arrive at **...** at 10:05 PM"
-    function terminalLine(verb, place, secondsAfterDeparture) {
-        const dash = document.createElement("span");
-        dash.textContent = "·";
+    function itineraryCells(label, elapsed, arrival = null) {
+        const time = document.createElement("span");
+        time.className = "itinerary-time";
+        if (Number.isFinite(elapsed)) time.textContent = formatClock(elapsed);
+        if (Number.isFinite(arrival) && formatClock(arrival) !== time.textContent) {
+            const end = document.createElement("small");
+            end.textContent = formatClock(arrival);
+            time.append(end);
+        }
+        const rail = document.createElement("span");
+        rail.className = "itinerary-rail";
+        rail.setAttribute("aria-hidden", "true");
         const text = document.createElement("span");
-        const name = document.createElement("strong");
-        name.textContent = place.kind === "point_of_interest" ? place.name : displayPlace(place);
-        text.append(`${verb} `, name, ` at ${formatClock(secondsAfterDeparture)}`);
+        text.className = "itinerary-text";
+        text.append(label);
         const fragment = document.createDocumentFragment();
-        fragment.append(dash, text);
+        fragment.append(time, rail, text);
         return fragment;
     }
 
@@ -1288,7 +1399,7 @@
                 return `${pointIndex ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
             }).join(" "));
             const title = document.createElementNS(NS, "title");
-            title.textContent = elements.itinerary.querySelector(`[data-step="${stepIndex}"] span:last-child`)?.textContent || "Route segment";
+            title.textContent = elements.itinerary.querySelector(`[data-step="${stepIndex}"] .itinerary-text`)?.textContent || "Route segment";
             path.appendChild(title);
             path.addEventListener("pointerdown", event => { pointerStart = [event.clientX, event.clientY]; });
             path.addEventListener("click", event => {
@@ -1409,7 +1520,6 @@
         document.querySelectorAll("[data-shortcut-map]").forEach(row => {
             row.hidden = row.dataset.shortcutMap !== state.preferences.view;
         });
-        elements.categorySearch.hidden = !state.category || state.preferencesOpen;
         elements.preferences.hidden = !state.preferencesOpen;
         elements.preferencesButton.textContent = state.preferencesOpen ? "←" : "☰";
         elements.preferencesButton.classList.toggle("settings-open", state.preferencesOpen);
@@ -1438,6 +1548,8 @@
             updateMarkers();
         } else if (name === "style") {
             state.map.set({tileSet: STYLE_OPTIONS[value]});
+        } else if (name === "buildingVisibility") {
+            state.map.set({showBuildings: value === "on"});
         }
         renderPreferences();
         if (name === "car" || name === "bus" || name === "metro" || name === "train") {
@@ -1479,6 +1591,8 @@
             clearInterval(panelClock);
             clearHoverInfo();
         });
+        bindSuggestions(elements.categoryInput, elements.categoryResults);
+        bindSuggestions(elements.searchInput, elements.searchResults);
         elements.categoryInput.addEventListener("input", function() {
             elements.categoryCount.hidden = true;
             renderCategorySearch();
@@ -1488,12 +1602,12 @@
             elements.categoryInput.value = state.category || "";
             elements.categoryCount.hidden = false;
         });
-        elements.categoryClearButton.addEventListener("click", clearCategory);
-        elements.searchInput.addEventListener("input", renderMainSearch);
-        elements.searchInput.addEventListener("keydown", event => {
-            if (event.key === "Escape") elements.searchResults.hidden = true;
+        elements.categoryClearButton.addEventListener("click", function() {
+            clearCategory();
+            elements.searchInput.focus();
         });
-        elements.searchClearButton.addEventListener("click", clearSelection);
+        elements.searchInput.addEventListener("input", renderMainSearch);
+        elements.searchClearButton.addEventListener("click", clearPlaceAndFocus);
         window.addEventListener("resize", fitPhotoViewer);
         elements.alternatePhotoButton.addEventListener("click", togglePhoto);
         elements.alternatePhotoButton.addEventListener("keydown", function(event) {
@@ -1510,7 +1624,6 @@
             if (!elements.photoViewer.open || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
             const arrow = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key);
             const editable = event.target.matches?.("input, textarea, select, [contenteditable='true']");
-            if (arrow) event.stopPropagation();
             if (editable) return;
             if (!arrow && event.key !== "Escape") return;
             event.preventDefault();
@@ -1542,21 +1655,17 @@
             }
         });
         window.addEventListener("keydown", event => {
-            if (elements.photoViewer.open || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+            if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
             const editable = event.target.matches?.("input, textarea, select, [contenteditable='true']");
-            if (event.key === "Escape" && event.target === elements.categoryInput) {
-                event.preventDefault();
-                elements.categoryResults.hidden = true;
-                elements.categoryInput.value = state.category || "";
-                elements.categoryInput.blur();
-                return;
+            if (event.key === "Escape" && editable) {
+                const results = document.getElementById(event.target.getAttribute("aria-controls"));
+                if (results && !results.hidden) {
+                    event.preventDefault();
+                    closeSuggestions(event.target, results);
+                    return;
+                }
             }
-            if (event.key === "Escape" && event.target === elements.searchInput && !state.routing) {
-                event.preventDefault();
-                elements.searchResults.hidden = true;
-                elements.searchInput.blur();
-                return;
-            }
+            if (elements.photoViewer.open) return;
             if (event.key === "Escape") {
                 if (state.preferencesOpen) {
                     event.preventDefault();
@@ -1571,7 +1680,7 @@
                 }
                 if (state.selected) {
                     event.preventDefault();
-                    clearSelection();
+                    clearPlaceAndFocus();
                     return;
                 }
             }
@@ -1619,8 +1728,9 @@
             // "map" (2D / 3D) is now "view": the old key is dropped, a missing view is 2D
             delete state.preferences.map;
             if (!["2d", "3d"].includes(state.preferences.view)) state.preferences.view = "2d";
-            // buildings off / on: saved, not wired up yet ("buildings" is the 3D building set)
-            if (!["off", "on"].includes(state.preferences.showBuildings)) state.preferences.showBuildings = "on";
+            // The old display switch persisted "on" by default without controlling the renderer.
+            delete state.preferences.showBuildings;
+            if (!["off", "on"].includes(state.preferences.buildingVisibility)) state.preferences.buildingVisibility = "off";
             savePreferences();
             if (!Object.hasOwn(STYLE_OPTIONS, state.preferences.style)) {
                 state.preferences.style = "Terrain";

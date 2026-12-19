@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" spellcheck="false">
 <head>
     <meta charset="utf-8">
     <meta name="description" content="A cutting-edge standalone map of GTA VI, showcasing a number of experimental features">
@@ -14,7 +14,7 @@
     <link rel="icon" href="https://gtadb.org/images/iconLeonida.png">
     <link rel="stylesheet" href="maps/maps.css?v=4">
     <link rel="stylesheet" href="maps/maps3d.css">
-    <link rel="stylesheet" href="index.css?v=75">
+    <link rel="stylesheet" href="index.css?v=84">
 </head>
 <body>
     <svg id="routeOverlay" aria-hidden="true">
@@ -69,7 +69,7 @@
         <section id="directions" hidden>
             <div class="section-heading">
                 <h2>Directions</h2>
-                <button id="clearButton" class="quiet symbol-button raised-symbol" type="button" aria-label="Back to selected place" title="ESC">×</button>
+                <button id="clearButton" class="quiet symbol-button raised-symbol" type="button" aria-label="Back to selected place" title="ESC">←</button>
             </div>
             <div id="routeImages" class="route-images" hidden></div>
             <div id="waypointFields" class="waypoint-fields"></div>
@@ -81,7 +81,7 @@
                     <button class="quiet" type="button" data-preference="train">Train</button>
                 </div>
                 <button id="addStopButton" type="button" hidden>Add stop</button>
-                <button id="reverseButton" class="quiet symbol-button" type="button" aria-label="Reverse" title="R" disabled>↕</button>
+                <button id="reverseButton" class="quiet symbol-button" type="button" aria-label="Reverse" title="R" disabled><span aria-hidden="true">↕</span></button>
             </div>
             <div class="itinerary-scroll">
                 <div id="itinerary" class="itinerary"></div>
@@ -98,7 +98,7 @@
             <label>Map view</label>
             <div class="segmented" data-preference="view"><button data-value="2d">2D</button><button data-value="3d">3D</button></div>
             <label>Buildings</label>
-            <div class="segmented" data-preference="showBuildings"><button data-value="off">Off</button><button data-value="on">On</button></div>
+            <div class="segmented" data-preference="buildingVisibility"><button data-value="off">Off</button><button data-value="on">On</button></div>
             <label>Distance</label>
             <div class="segmented" data-preference="distance"><button data-value="miles">Miles</button><button data-value="meters">Meters</button></div>
             <label>Duration</label>
@@ -157,8 +157,8 @@
     </dialog>
 
     <script>var gtadb = window.gtadb || {}; window.gtadb = gtadb;</script>
-    <script src="maps/maps.js?v=11"></script>
-    <script src="maps/maps3d.js?v=28"></script>
-    <script src="index.js?v=115"></script>
+    <script src="maps/maps.js?v=14"></script>
+    <script src="maps/maps3d.js?v=31"></script>
+    <script src="index.js?v=120"></script>
 </body>
 </html>
