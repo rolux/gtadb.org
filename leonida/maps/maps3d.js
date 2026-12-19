@@ -396,6 +396,8 @@ gtadb.Map3D = function(options) {
         uniform mat4 u_matrix;
         uniform vec2 u_viewport;
         uniform float u_lift;
+        uniform vec3 u_eye;
+        uniform float u_depthPull;
 
         out vec2 v_local;
         flat out vec3 v_color;
@@ -406,7 +408,9 @@ gtadb.Map3D = function(options) {
             offset.y = u_lift * a_style.w - offset.y;
             vec4 clip = u_matrix * vec4(a_position, 1.0);
             clip.xy += offset * 2.0 / u_viewport * clip.w;
-            gl_Position = clip;
+            // Keep the screen anchor and use the slightly nearer depth, as in Maps.
+            vec4 pulled = u_matrix * vec4(mix(a_position, u_eye, u_depthPull), 1.0);
+            gl_Position = vec4(clip.xy * (pulled.w / clip.w), pulled.z, pulled.w);
             v_local = a_point + vec2(1.0);
             v_color = a_color;
             v_style = a_style.xyz;
@@ -445,6 +449,8 @@ gtadb.Map3D = function(options) {
         matrix: gl.getUniformLocation(markerProgram, "u_matrix"),
         icons: gl.getUniformLocation(markerProgram, "u_icons"),
         lift: gl.getUniformLocation(markerProgram, "u_lift"),
+        eye: gl.getUniformLocation(markerProgram, "u_eye"),
+        depthPull: gl.getUniformLocation(markerProgram, "u_depthPull"),
         viewport: gl.getUniformLocation(markerProgram, "u_viewport"),
     };
     self.markerVao = gl.createVertexArray();
@@ -985,6 +991,7 @@ gtadb.Map3D = function(options) {
     }
     function createTileTexture(image) {
         const texture = gl.createTexture();
+        const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -992,6 +999,7 @@ gtadb.Map3D = function(options) {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip);
         return texture;
     }
     function createBackgroundTexture(color) {
@@ -1497,9 +1505,12 @@ gtadb.Map3D = function(options) {
             const size = iconLayerSize - 2 * inset;
             context.drawImage(image, inset, inset, size, size);
             const pixels = context.getImageData(0, 0, iconLayerSize, iconLayerSize).data;
+            const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
             gl.bindTexture(gl.TEXTURE_2D_ARRAY, iconTexture);
             gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, iconLayerSize, iconLayerSize, 1,
                 gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels.buffer));
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip);
             that.render();
         };
         image.onerror = function() {
@@ -1509,8 +1520,17 @@ gtadb.Map3D = function(options) {
         return layer;
     }
 
+    const markerDepthPull = 0.08;
+
+    function markerLift(pitch, maxPitch) {
+        // At the steepest angle, center the marker on its location. At the horizon,
+        // raise it by half its height so the bottom marks the location.
+        const top = Math.cos(maxPitch);
+        return 0.5 * Math.max(0, (Math.cos(pitch) - top) / (1 - top));
+    }
+
     function renderMarkers(matrix, eye) {
-        const lift = 0.5 * Math.max(0, Math.cos(self.pitch));
+        const lift = markerLift(self.pitch, self.maxPitch);
         const iconSize = 24 * (1 + clamp(self.z, 0, 9) / 9) * Math.min(2, window.devicePixelRatio || 1);
         self.ctx.clearRect(0, 0, self.width, self.height);
         const markers = [];
@@ -1533,7 +1553,7 @@ gtadb.Map3D = function(options) {
                 distance: dot(delta, delta),
                 landmark: landmark,
                 position: position,
-                depth: point[2],
+                depth: transformPoint(matrix, add(position, scale(subtract(eye, position), markerDepthPull)))[2],
                 size: size,
                 x: sx,
                 y: sy,
@@ -1559,6 +1579,8 @@ gtadb.Map3D = function(options) {
         gl.uniformMatrix4fv(markerUniforms.matrix, false, matrix);
         gl.uniform2f(markerUniforms.viewport, self.width, self.height);
         gl.uniform1f(markerUniforms.lift, lift);
+        gl.uniform3fv(markerUniforms.eye, eye);
+        gl.uniform1f(markerUniforms.depthPull, markerDepthPull);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, iconTexture);
         gl.uniform1i(markerUniforms.icons, 0);
@@ -1571,34 +1593,6 @@ gtadb.Map3D = function(options) {
         gl.depthMask(true);
         gl.disable(gl.BLEND);
         self.visibleMarkers = markers;
-    }
-
-    function markerHasLineOfSight(marker) {
-        if (marker.hasLineOfSight !== undefined) return marker.hasLineOfSight;
-        marker.hasLineOfSight = terrainLineOfSight(marker.position, cameraEye());
-        return marker.hasLineOfSight;
-    }
-
-    function terrainLineOfSight(position, eye) {
-        const eyeWorldY = -eye[2];
-        const dx = position[0] - eye[0];
-        const dy = -position[2] - eyeWorldY;
-        const dz = position[1] - eye[1];
-        const horizontalDistance = Math.hypot(dx, dy);
-        const steps = Math.max(1, Math.ceil(horizontalDistance / height.pixelMeters));
-        for (let step = 1; step < steps; step++) {
-            const amount = step / steps;
-            const x = eye[0] + dx * amount;
-            const y = eyeWorldY + dy * amount;
-            if (
-                x < height.minX || x > height.maxX
-                || y < height.minY || y > height.maxY
-            ) continue;
-            const lineElevation = eye[1] + dz * amount;
-            const elevation = sampleElevation(x, y);
-            if (elevation !== null && elevation > lineElevation + 0.15) return false;
-        }
-        return true;
     }
 
     that.get = function() {
@@ -1860,11 +1854,7 @@ gtadb.Map3D = function(options) {
         let terrainDepth;
         for (let i = self.visibleMarkers.length - 1; i >= 0; i--) {
             const marker = self.visibleMarkers[i];
-            if (!marker.landmark.icon) {
-                if (Math.hypot(marker.x - x, marker.y - y) <= 22 && markerHasLineOfSight(marker)) return marker;
-                continue;
-            }
-            const corner = marker.size * 4 / 24;
+            const corner = marker.landmark.icon ? marker.size * 4 / 24 : marker.size / 2;
             const inset = marker.size / 2 - corner;
             const dx = Math.max(0, Math.abs(marker.x - x) - inset);
             const dy = Math.max(0, Math.abs(marker.y - y) - inset);
