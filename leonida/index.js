@@ -271,6 +271,124 @@
         image.onerror();
     }
 
+    // Place labels ------------------------------------------------------------------------------
+
+    const PLACE_LABEL_STYLES = {
+        county: {weight: 700, uppercase: true},
+        municipality: {weight: 700},
+        ocean: {color: "#80c0ff"},
+        "major natural": {color: "#80ff80"},
+        "major water": {color: "#80c0ff"},
+        locality: {weight: 700},
+        district: {weight: 700},
+        area: {uppercase: true},
+        neighborhood: {},
+        natural: {color: "#80ff80"},
+        water: {color: "#80c0ff"},
+        property: {color: "#ffff80"},
+    };
+    const labelSize = 16;
+    const fade = 0.5;
+    const clamp = value => Math.max(0, Math.min(1, value));
+
+    function placeLabelOpacity(minZoom, zoom) {
+        const fadeIn = minZoom === 0 ? 1 : clamp((zoom - minZoom + fade) / fade);
+        const fadeOut = minZoom === 6 ? 1 : clamp((minZoom + 3 + fade - zoom) / fade);
+        return Math.min(fadeIn, fadeOut);
+    }
+
+    function labelBoxesOverlap(a, b) {
+        return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    }
+
+    function addPlaceLabels(map) {
+        if (new URLSearchParams(location.search).get("labels") === "off") return;
+        const canvas = document.createElement("canvas");
+        canvas.className = "place-labels";
+        canvas.setAttribute("aria-hidden", "true");
+        canvas.hidden = map.get().dimension !== "2d";
+        map.element.insertBefore(canvas, map.element.querySelector("#markers"));
+        const context = canvas.getContext("2d");
+        if (!context) { canvas.remove(); return; }
+        let labels = [];
+        let frame = null;
+        const widths = new Map();
+
+        function draw() {
+            const view = map.get();
+            if (view.dimension !== "2d" || view.mapMode !== "gta") {
+                canvas.hidden = true;
+                return;
+            }
+            canvas.hidden = false;
+            const width = map.element.clientWidth;
+            const height = map.element.clientHeight;
+            const scale = Math.min(2, window.devicePixelRatio || 1);
+            const pixelWidth = Math.round(width * scale);
+            const pixelHeight = Math.round(height * scale);
+            if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+            if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+            context.setTransform(scale, 0, 0, scale, 0, 0);
+            context.clearRect(0, 0, width, height);
+            context.textAlign = "center";
+            context.textBaseline = "middle";
+            context.lineJoin = "round";
+            context.lineWidth = 3;
+            context.strokeStyle = "rgba(0, 0, 0, .85)";
+
+            const candidates = labels.filter(label => placeLabelOpacity(label.minZoom, view.z) > 0);
+            const points = map.projectPoints(candidates.map(label => label.point));
+            const placed = [];
+            for (const [index, label] of candidates.entries()) {
+                const [x, y] = points[index];
+                if (x < -180 || x > width + 180 || y < -16 || y > height + 16) continue;
+                const {text, style} = label;
+                context.font = `${style.weight || 400} ${labelSize}px "Google Sans", sans-serif`;
+                context.letterSpacing = style.uppercase ? "1.5px" : "0px";
+                let halfWidth = widths.get(label);
+                if (halfWidth === undefined) {
+                    halfWidth = context.measureText(text).width / 2 + 5;
+                    widths.set(label, halfWidth);
+                }
+                const halfHeight = labelSize / 2 + 4;
+                const box = {left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight};
+                if (box.left < 0 || box.right > width || box.top < 0 || box.bottom > height) continue;
+                if (placed.some(other => labelBoxesOverlap(box, other))) continue;
+                placed.push(box);
+                context.globalAlpha = placeLabelOpacity(label.minZoom, view.z);
+                context.fillStyle = style.color || "white";
+                context.strokeText(text, x, y);
+                context.fillText(text, x, y);
+            }
+            context.globalAlpha = 1;
+        }
+
+        function schedule() {
+            if (frame !== null) return;
+            frame = requestAnimationFrame(function() {
+                frame = null;
+                draw();
+            });
+        }
+
+        map.addEventListener("maprender", draw);
+        map.addEventListener("mapmodechange", schedule);
+        document.fonts?.ready.then(function() {
+            widths.clear();
+            schedule();
+        });
+        fetch("data/place-labels.json?v=2").then(function(response) {
+            if (!response.ok) throw new Error("Could not load place labels");
+            return response.json();
+        }).then(function(data) {
+            labels = data.labels.filter(label => Object.hasOwn(PLACE_LABEL_STYLES, label.kind)).map(function(label) {
+                const style = PLACE_LABEL_STYLES[label.kind];
+                return {...label, text: style.uppercase ? label.name.toUpperCase() : label.name, style};
+            }).sort((a, b) => Number(b.kind === "county") - Number(a.kind === "county") || b.boxArea - a.boxArea);
+            schedule();
+        }).catch(console.warn);
+    }
+
     // Map adapter -------------------------------------------------------------------------------
 
     function markerFor(record, index) {
@@ -364,7 +482,7 @@
             scheduleHoverRender();
         });
         document.getElementById("markers").append(elements.categoryMarkers, elements.routeOverlay, elements.selectedPlaceMarkers);
-        gtadb.addPlaceLabels(state.map);
+        addPlaceLabels(state.map);
         elements.routeOverlay.addEventListener("mousedown", function(event) { event.stopPropagation(); });
         state.map.addEventListener("mapchange", renderRouteOverlay);
         state.map.addEventListener("mapchange", scheduleCategoryMarkers);
@@ -1562,8 +1680,9 @@
         renderRouteOverlay();
     }
 
-    function showStartupFailure() {
-        elements.notice.textContent = "GEODATA UNAVAILABLE";
+    function showStartupFailure(error) {
+        console.error("Leonida startup failed", error);
+        elements.notice.textContent = state.geoReady ? "MAP UNAVAILABLE" : "GEODATA UNAVAILABLE";
     }
 
     function finishLoading() {
@@ -1745,15 +1864,15 @@
                 const script = document.createElement("script");
                 script.src = GEOLIB + "js/gtageolib.js";
                 script.onload = resolve;
-                script.onerror = reject;
+                script.onerror = () => reject(new Error("Could not load " + script.src));
                 document.head.appendChild(script);
             });
             state.geo = await gtageolib.load(GEOLIB + "data/", {icons: ICONS});
             state.geoReady = true;
             initializeMap();
             finishLoading();
-        } catch (_error) {
-            showStartupFailure();
+        } catch (error) {
+            showStartupFailure(error);
         }
     }
 

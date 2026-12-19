@@ -1,0 +1,2512 @@
+{
+  "zoom0": {
+    "name": "Leonard County",
+    "boxArea": 21929550.7
+  },
+  "zoom6": {
+    "name": "Stockyard",
+    "boxArea": 156233.5
+  },
+  "labels": [
+    {
+      "name": "Gulf of Leonida",
+      "point": [
+        -10207.7,
+        2880.1
+      ],
+      "kind": "ocean",
+      "boxArea": 147975950.5,
+      "minZoom": 0
+    },
+    {
+      "name": "Leonida Straits",
+      "point": [
+        -3214.7,
+        -8622.5
+      ],
+      "kind": "ocean",
+      "boxArea": 57870673.9,
+      "minZoom": 0
+    },
+    {
+      "name": "Atlantic Ocean",
+      "point": [
+        3207.0,
+        2064.7
+      ],
+      "kind": "ocean",
+      "boxArea": 141160889.8,
+      "minZoom": 0
+    },
+    {
+      "name": "Vice-Dale County",
+      "point": [
+        0.0,
+        -768.0
+      ],
+      "kind": "county",
+      "boxArea": 59115022.0,
+      "minZoom": 0
+    },
+    {
+      "name": "Mariana County",
+      "point": [
+        -5261.1,
+        -3887.6
+      ],
+      "kind": "county",
+      "boxArea": 90968954.8,
+      "minZoom": 0
+    },
+    {
+      "name": "Lummox County",
+      "point": [
+        -3940.1,
+        7348.1
+      ],
+      "kind": "county",
+      "boxArea": 36304847.5,
+      "minZoom": 0
+    },
+    {
+      "name": "Leonard County",
+      "point": [
+        -963.8,
+        4086.4
+      ],
+      "kind": "county",
+      "boxArea": 21929550.7,
+      "minZoom": 0
+    },
+    {
+      "name": "Kelly County",
+      "point": [
+        -5773.1,
+        3158.4
+      ],
+      "kind": "county",
+      "boxArea": 48545568.0,
+      "minZoom": 0
+    },
+    {
+      "name": "Watson Bay",
+      "point": [
+        -4732.9,
+        -3391.7
+      ],
+      "kind": "municipality",
+      "boxArea": 2152222.5,
+      "minZoom": 2.817
+    },
+    {
+      "name": "Waning Sands",
+      "point": [
+        58.0,
+        3643.0
+      ],
+      "kind": "municipality",
+      "boxArea": 1605012.8,
+      "minZoom": 3.173
+    },
+    {
+      "name": "Vice City",
+      "point": [
+        -672.9,
+        -391.2
+      ],
+      "kind": "municipality",
+      "boxArea": 26381931.1,
+      "minZoom": 0
+    },
+    {
+      "name": "Vice Beach",
+      "point": [
+        1353.6,
+        888.8
+      ],
+      "kind": "municipality",
+      "boxArea": 14258403.6,
+      "minZoom": 0.522
+    },
+    {
+      "name": "Southwind",
+      "point": [
+        -6382.9,
+        -6486.1
+      ],
+      "kind": "municipality",
+      "boxArea": 282990.6,
+      "minZoom": 5.279
+    },
+    {
+      "name": "Port Gellhorn",
+      "point": [
+        -6500.6,
+        3967.7
+      ],
+      "kind": "municipality",
+      "boxArea": 3931473.3,
+      "minZoom": 2.086
+    },
+    {
+      "name": "Millport",
+      "point": [
+        -894.8,
+        6640.0
+      ],
+      "kind": "municipality",
+      "boxArea": 1648545.4,
+      "minZoom": 3.141
+    },
+    {
+      "name": "Key Lento",
+      "point": [
+        -2609.0,
+        -6326.3
+      ],
+      "kind": "municipality",
+      "boxArea": 6095833.3,
+      "minZoom": 1.554
+    },
+    {
+      "name": "Hamlet",
+      "point": [
+        -2743.4,
+        -3296.6
+      ],
+      "kind": "municipality",
+      "boxArea": 2521386.3,
+      "minZoom": 2.625
+    },
+    {
+      "name": "Grayson",
+      "point": [
+        -5532.7,
+        6902.0
+      ],
+      "kind": "municipality",
+      "boxArea": 843858.5,
+      "minZoom": 3.953
+    },
+    {
+      "name": "Capri",
+      "point": [
+        -7168.0,
+        170.7
+      ],
+      "kind": "municipality",
+      "boxArea": 3410935.8,
+      "minZoom": 2.258
+    },
+    {
+      "name": "Buckskin",
+      "point": [
+        -4001.6,
+        706.4
+      ],
+      "kind": "municipality",
+      "boxArea": 1044963.9,
+      "minZoom": 3.694
+    },
+    {
+      "name": "Belville",
+      "point": [
+        -1268.1,
+        2718.1
+      ],
+      "kind": "municipality",
+      "boxArea": 1696250.0,
+      "minZoom": 3.106
+    },
+    {
+      "name": "Ambrosia",
+      "point": [
+        -2896.0,
+        3851.6
+      ],
+      "kind": "municipality",
+      "boxArea": 3645389.9,
+      "minZoom": 2.178
+    },
+    {
+      "name": "Stiltside",
+      "point": [
+        -134.3,
+        -3220.5
+      ],
+      "kind": "locality",
+      "boxArea": 605850.4,
+      "minZoom": 4.355
+    },
+    {
+      "name": "Piedmont",
+      "point": [
+        -2924.4,
+        7442.0
+      ],
+      "kind": "locality",
+      "boxArea": 180617.4,
+      "minZoom": 5.824
+    },
+    {
+      "name": "Moreau Point",
+      "point": [
+        -3561.0,
+        7996.6
+      ],
+      "kind": "locality",
+      "boxArea": 201570.5,
+      "minZoom": 5.691
+    },
+    {
+      "name": "Buck Creek",
+      "point": [
+        -3239.2,
+        8024.8
+      ],
+      "kind": "locality",
+      "boxArea": 148123.4,
+      "minZoom": 6
+    },
+    {
+      "name": "Bonanza",
+      "point": [
+        -3903.4,
+        8675.8
+      ],
+      "kind": "locality",
+      "boxArea": 404348.4,
+      "minZoom": 4.846
+    },
+    {
+      "name": "Waxman Island",
+      "point": [
+        497.6,
+        288.1
+      ],
+      "kind": "district",
+      "boxArea": 1408859.2,
+      "minZoom": 3.331
+    },
+    {
+      "name": "Washington Beach",
+      "point": [
+        1463.0,
+        2203.6
+      ],
+      "kind": "district",
+      "boxArea": 4463033.5,
+      "minZoom": 1.932
+    },
+    {
+      "name": "Vinewood Beach",
+      "point": [
+        525.5,
+        4227.8
+      ],
+      "kind": "district",
+      "boxArea": 2479225.7,
+      "minZoom": 2.645
+    },
+    {
+      "name": "Tequesta Retreat",
+      "point": [
+        -146.4,
+        -1062.4
+      ],
+      "kind": "district",
+      "boxArea": 605986.2,
+      "minZoom": 4.355
+    },
+    {
+      "name": "Tequesta",
+      "point": [
+        -832.3,
+        -1140.6
+      ],
+      "kind": "district",
+      "boxArea": 1044288.7,
+      "minZoom": 3.695
+    },
+    {
+      "name": "Stockyard",
+      "point": [
+        -349.6,
+        1872.2
+      ],
+      "kind": "district",
+      "boxArea": 156233.5,
+      "minZoom": 6
+    },
+    {
+      "name": "Starfish Island",
+      "point": [
+        772.6,
+        511.7
+      ],
+      "kind": "district",
+      "boxArea": 379341.3,
+      "minZoom": 4.923
+    },
+    {
+      "name": "Southside",
+      "point": [
+        -1831.2,
+        -2146.6
+      ],
+      "kind": "district",
+      "boxArea": 608349.8,
+      "minZoom": 4.35
+    },
+    {
+      "name": "Salton",
+      "point": [
+        -1741.3,
+        15.6
+      ],
+      "kind": "district",
+      "boxArea": 3911676.4,
+      "minZoom": 2.092
+    },
+    {
+      "name": "Sabal Palms",
+      "point": [
+        -431.4,
+        4609.4
+      ],
+      "kind": "district",
+      "boxArea": 1617287.6,
+      "minZoom": 3.164
+    },
+    {
+      "name": "Rockridge",
+      "point": [
+        -1363.7,
+        904.2
+      ],
+      "kind": "district",
+      "boxArea": 941489.5,
+      "minZoom": 3.82
+    },
+    {
+      "name": "Rialto Islands",
+      "point": [
+        527.3,
+        1209.3
+      ],
+      "kind": "district",
+      "boxArea": 1099548.2,
+      "minZoom": 3.632
+    },
+    {
+      "name": "Port Vice City",
+      "point": [
+        723.3,
+        -525.2
+      ],
+      "kind": "district",
+      "boxArea": 1876251.9,
+      "minZoom": 2.984
+    },
+    {
+      "name": "Peacock Bay",
+      "point": [
+        -1105.1,
+        -2145.8
+      ],
+      "kind": "district",
+      "boxArea": 1481917.9,
+      "minZoom": 3.27
+    },
+    {
+      "name": "Ocean Beach",
+      "point": [
+        1780.2,
+        312.9
+      ],
+      "kind": "district",
+      "boxArea": 4833398.1,
+      "minZoom": 1.835
+    },
+    {
+      "name": "Mount Hailes",
+      "point": [
+        -1068.4,
+        5475.8
+      ],
+      "kind": "district",
+      "boxArea": 2229402.7,
+      "minZoom": 2.774
+    },
+    {
+      "name": "Little Cuba",
+      "point": [
+        -1197.4,
+        93.7
+      ],
+      "kind": "district",
+      "boxArea": 564610.2,
+      "minZoom": 4.441
+    },
+    {
+      "name": "Leaf Links",
+      "point": [
+        567.2,
+        2496.6
+      ],
+      "kind": "district",
+      "boxArea": 912894.6,
+      "minZoom": 3.858
+    },
+    {
+      "name": "La Perle",
+      "point": [
+        -867.6,
+        1649.3
+      ],
+      "kind": "district",
+      "boxArea": 1364960.8,
+      "minZoom": 3.37
+    },
+    {
+      "name": "Gloriana Key",
+      "point": [
+        756.4,
+        -1618.0
+      ],
+      "kind": "district",
+      "boxArea": 1940426.2,
+      "minZoom": 2.943
+    },
+    {
+      "name": "Downtown",
+      "point": [
+        -514.6,
+        -46.9
+      ],
+      "kind": "district",
+      "boxArea": 1766058.1,
+      "minZoom": 3.057
+    },
+    {
+      "name": "Decor District",
+      "point": [
+        -149.5,
+        2235.4
+      ],
+      "kind": "district",
+      "boxArea": 284744.7,
+      "minZoom": 5.272
+    },
+    {
+      "name": "Dalton Island",
+      "point": [
+        1849.1,
+        -1365.9
+      ],
+      "kind": "district",
+      "boxArea": 1594725.3,
+      "minZoom": 3.181
+    },
+    {
+      "name": "Crosstown",
+      "point": [
+        -725.4,
+        1035.5
+      ],
+      "kind": "district",
+      "boxArea": 675022.6,
+      "minZoom": 4.224
+    },
+    {
+      "name": "Catalan Key",
+      "point": [
+        -235.2,
+        -2117.8
+      ],
+      "kind": "district",
+      "boxArea": 1910924.6,
+      "minZoom": 2.961
+    },
+    {
+      "name": "Bayside",
+      "point": [
+        -95.9,
+        1399.4
+      ],
+      "kind": "district",
+      "boxArea": 2042538.5,
+      "minZoom": 2.88
+    },
+    {
+      "name": "Balsero",
+      "point": [
+        -2275.6,
+        944.2
+      ],
+      "kind": "district",
+      "boxArea": 3118614.8,
+      "minZoom": 2.367
+    },
+    {
+      "name": "Zephyr Islands",
+      "point": [
+        -6995.4,
+        6180.1
+      ],
+      "kind": "area",
+      "boxArea": 5973837.7,
+      "minZoom": 1.578
+    },
+    {
+      "name": "Wild Hog Point",
+      "point": [
+        -7625.1,
+        3197.9
+      ],
+      "kind": "area",
+      "boxArea": 2517811.2,
+      "minZoom": 2.627
+    },
+    {
+      "name": "West Vice-Dale County",
+      "point": [
+        -4074.6,
+        33.3
+      ],
+      "kind": "area",
+      "boxArea": 2972172.6,
+      "minZoom": 2.425
+    },
+    {
+      "name": "West Gellhorn",
+      "point": [
+        -6910.7,
+        1917.1
+      ],
+      "kind": "area",
+      "boxArea": 7264412.7,
+      "minZoom": 1.341
+    },
+    {
+      "name": "Vice City International Airport",
+      "point": [
+        -2569.1,
+        -768.6
+      ],
+      "kind": "area",
+      "boxArea": 4780565.7,
+      "minZoom": 1.849
+    },
+    {
+      "name": "Tortoise Head",
+      "point": [
+        -1553.0,
+        -3338.5
+      ],
+      "kind": "area",
+      "boxArea": 3155676.0,
+      "minZoom": 2.353
+    },
+    {
+      "name": "Tallaloko",
+      "point": [
+        -1894.7,
+        7274.7
+      ],
+      "kind": "area",
+      "boxArea": 1111525.8,
+      "minZoom": 3.619
+    },
+    {
+      "name": "South Leonard County",
+      "point": [
+        -1966.4,
+        2068.2
+      ],
+      "kind": "area",
+      "boxArea": 3435178.6,
+      "minZoom": 2.25
+    },
+    {
+      "name": "South Kelly County",
+      "point": [
+        -5673.7,
+        726.1
+      ],
+      "kind": "area",
+      "boxArea": 3349418.6,
+      "minZoom": 2.28
+    },
+    {
+      "name": "South Grayson",
+      "point": [
+        -5744.3,
+        6135.0
+      ],
+      "kind": "area",
+      "boxArea": 1381817.2,
+      "minZoom": 3.355
+    },
+    {
+      "name": "South Gellhorn",
+      "point": [
+        -5221.4,
+        2100.1
+      ],
+      "kind": "area",
+      "boxArea": 3038445.2,
+      "minZoom": 2.399
+    },
+    {
+      "name": "Shoeless Keys",
+      "point": [
+        -2846.4,
+        -5216.2
+      ],
+      "kind": "area",
+      "boxArea": 6629971.8,
+      "minZoom": 1.452
+    },
+    {
+      "name": "Sharktooth Island",
+      "point": [
+        153.5,
+        5284.1
+      ],
+      "kind": "area",
+      "boxArea": 54428.7,
+      "minZoom": 6
+    },
+    {
+      "name": "Sandbars",
+      "point": [
+        -9012.8,
+        2933.4
+      ],
+      "kind": "area",
+      "boxArea": 5560019.1,
+      "minZoom": 1.665
+    },
+    {
+      "name": "Saint Attaway Islands",
+      "point": [
+        -3188.7,
+        8642.0
+      ],
+      "kind": "area",
+      "boxArea": 528417.3,
+      "minZoom": 4.521
+    },
+    {
+      "name": "Riquezas Keys",
+      "point": [
+        -8058.0,
+        -5971.2
+      ],
+      "kind": "area",
+      "boxArea": 4057630.8,
+      "minZoom": 2.048
+    },
+    {
+      "name": "Richard Barebone State Park",
+      "point": [
+        -226.7,
+        5747.6
+      ],
+      "kind": "area",
+      "boxArea": 1198749.8,
+      "minZoom": 3.527
+    },
+    {
+      "name": "Permit Keys",
+      "point": [
+        -5807.8,
+        -6280.8
+      ],
+      "kind": "area",
+      "boxArea": 1782878.3,
+      "minZoom": 3.045
+    },
+    {
+      "name": "Pelican Valley",
+      "point": [
+        -3823.8,
+        -4284.5
+      ],
+      "kind": "area",
+      "boxArea": 6857238.6,
+      "minZoom": 1.411
+    },
+    {
+      "name": "North Leonard County",
+      "point": [
+        -2161.4,
+        5834.6
+      ],
+      "kind": "area",
+      "boxArea": 1490132.6,
+      "minZoom": 3.263
+    },
+    {
+      "name": "North Kelly Vineyards",
+      "point": [
+        -3726.0,
+        5358.6
+      ],
+      "kind": "area",
+      "boxArea": 3685741.6,
+      "minZoom": 2.164
+    },
+    {
+      "name": "North Grayson",
+      "point": [
+        -4916.5,
+        7012.5
+      ],
+      "kind": "area",
+      "boxArea": 1324267.3,
+      "minZoom": 3.406
+    },
+    {
+      "name": "North Gellhorn",
+      "point": [
+        -5620.9,
+        3705.6
+      ],
+      "kind": "area",
+      "boxArea": 3438519.3,
+      "minZoom": 2.248
+    },
+    {
+      "name": "North Belville",
+      "point": [
+        -1307.4,
+        3693.0
+      ],
+      "kind": "area",
+      "boxArea": 3527128.0,
+      "minZoom": 2.218
+    },
+    {
+      "name": "Moreau",
+      "point": [
+        -3555.6,
+        7817.2
+      ],
+      "kind": "area",
+      "boxArea": 3570655.0,
+      "minZoom": 2.203
+    },
+    {
+      "name": "Millport Forest",
+      "point": [
+        -1733.7,
+        6636.8
+      ],
+      "kind": "area",
+      "boxArea": 1014708.9,
+      "minZoom": 3.729
+    },
+    {
+      "name": "Maroon Key",
+      "point": [
+        -4530.3,
+        -6770.2
+      ],
+      "kind": "area",
+      "boxArea": 1160415.2,
+      "minZoom": 3.567
+    },
+    {
+      "name": "Manifest Canyon",
+      "point": [
+        -5471.7,
+        5249.8
+      ],
+      "kind": "area",
+      "boxArea": 2765269.0,
+      "minZoom": 2.513
+    },
+    {
+      "name": "Little Hardin Island",
+      "point": [
+        463.5,
+        5949.1
+      ],
+      "kind": "area",
+      "boxArea": 1331993.4,
+      "minZoom": 3.399
+    },
+    {
+      "name": "Hyde Island",
+      "point": [
+        -2333.6,
+        9025.2
+      ],
+      "kind": "area",
+      "boxArea": 2203901.0,
+      "minZoom": 2.788
+    },
+    {
+      "name": "Goose Key",
+      "point": [
+        -6954.1,
+        -6655.7
+      ],
+      "kind": "area",
+      "boxArea": 4876945.0,
+      "minZoom": 1.824
+    },
+    {
+      "name": "Frogswater",
+      "point": [
+        -4177.7,
+        4222.2
+      ],
+      "kind": "area",
+      "boxArea": 4254593.2,
+      "minZoom": 1.99
+    },
+    {
+      "name": "Frampton Islands",
+      "point": [
+        -1542.4,
+        8323.5
+      ],
+      "kind": "area",
+      "boxArea": 1673276.9,
+      "minZoom": 3.122
+    },
+    {
+      "name": "Featherstone Islands",
+      "point": [
+        -5329.0,
+        8314.5
+      ],
+      "kind": "area",
+      "boxArea": 7190073.2,
+      "minZoom": 1.353
+    },
+    {
+      "name": "Emerald Springs",
+      "point": [
+        -3936.2,
+        2612.1
+      ],
+      "kind": "area",
+      "boxArea": 5218427.9,
+      "minZoom": 1.742
+    },
+    {
+      "name": "East Moreau",
+      "point": [
+        -1484.5,
+        7674.8
+      ],
+      "kind": "area",
+      "boxArea": 1425543.7,
+      "minZoom": 3.317
+    },
+    {
+      "name": "East Capri",
+      "point": [
+        -6016.5,
+        -52.4
+      ],
+      "kind": "area",
+      "boxArea": 577667.5,
+      "minZoom": 4.413
+    },
+    {
+      "name": "East Belville",
+      "point": [
+        -250.8,
+        2808.3
+      ],
+      "kind": "area",
+      "boxArea": 1377537.7,
+      "minZoom": 3.358
+    },
+    {
+      "name": "Draper Island",
+      "point": [
+        -7772.0,
+        4753.9
+      ],
+      "kind": "area",
+      "boxArea": 5643514.7,
+      "minZoom": 1.647
+    },
+    {
+      "name": "Crude Islands",
+      "point": [
+        -8490.4,
+        2232.5
+      ],
+      "kind": "area",
+      "boxArea": 1184366.9,
+      "minZoom": 3.542
+    },
+    {
+      "name": "Corsair Key",
+      "point": [
+        -844.5,
+        -3911.0
+      ],
+      "kind": "area",
+      "boxArea": 5645024.5,
+      "minZoom": 1.647
+    },
+    {
+      "name": "Buckskin Swamp",
+      "point": [
+        -3774.8,
+        1379.9
+      ],
+      "kind": "area",
+      "boxArea": 3717705.0,
+      "minZoom": 2.154
+    },
+    {
+      "name": "Breakwater Quarry",
+      "point": [
+        -4541.6,
+        -1166.6
+      ],
+      "kind": "area",
+      "boxArea": 10183033.4,
+      "minZoom": 0.931
+    },
+    {
+      "name": "Bobcat Key",
+      "point": [
+        -6382.7,
+        -1894.6
+      ],
+      "kind": "area",
+      "boxArea": 7645048.1,
+      "minZoom": 1.279
+    },
+    {
+      "name": "Bluegrass",
+      "point": [
+        -2644.7,
+        -2134.7
+      ],
+      "kind": "area",
+      "boxArea": 2102568.9,
+      "minZoom": 2.845
+    },
+    {
+      "name": "Big Pine",
+      "point": [
+        -5061.9,
+        -2045.6
+      ],
+      "kind": "area",
+      "boxArea": 8770843.8,
+      "minZoom": 1.112
+    },
+    {
+      "name": "Belpoint",
+      "point": [
+        -8395.7,
+        180.9
+      ],
+      "kind": "area",
+      "boxArea": 4045833.5,
+      "minZoom": 2.051
+    },
+    {
+      "name": "Abismo Key",
+      "point": [
+        -4296.5,
+        -7458.1
+      ],
+      "kind": "area",
+      "boxArea": 3696491.4,
+      "minZoom": 2.161
+    },
+    {
+      "name": "Mount Kalaga National Park",
+      "point": [
+        -3572.2,
+        6615.2
+      ],
+      "kind": "major natural",
+      "boxArea": 7531184.8,
+      "minZoom": 1.297
+    },
+    {
+      "name": "Leonida Keys",
+      "point": [
+        -4732.7,
+        -6180.1
+      ],
+      "kind": "major natural",
+      "boxArea": 45478377.2,
+      "minZoom": 0
+    },
+    {
+      "name": "Grassrivers",
+      "point": [
+        -4422.2,
+        -3315.0
+      ],
+      "kind": "major natural",
+      "boxArea": 20153626.8,
+      "minZoom": 0.102
+    },
+    {
+      "name": "Leonida Bay",
+      "point": [
+        -5871.9,
+        -4801.7
+      ],
+      "kind": "major water",
+      "boxArea": 16341459.6,
+      "minZoom": 0.357
+    },
+    {
+      "name": "Lake Leonida",
+      "point": [
+        -1983.9,
+        4824.7
+      ],
+      "kind": "major water",
+      "boxArea": 1910210.3,
+      "minZoom": 2.962
+    },
+    {
+      "name": "Washington Island",
+      "point": [
+        1407.6,
+        2150.1
+      ],
+      "kind": "neighborhood",
+      "boxArea": 441710.1,
+      "minZoom": 4.739
+    },
+    {
+      "name": "Vespucci Island",
+      "point": [
+        542.8,
+        1256.8
+      ],
+      "kind": "neighborhood",
+      "boxArea": 168745.4,
+      "minZoom": 5.907
+    },
+    {
+      "name": "Salton Memorial Island",
+      "point": [
+        797.1,
+        939.3
+      ],
+      "kind": "neighborhood",
+      "boxArea": 24619.7,
+      "minZoom": 6
+    },
+    {
+      "name": "Penmarch Isle",
+      "point": [
+        1055.1,
+        1965.8
+      ],
+      "kind": "neighborhood",
+      "boxArea": 569407.8,
+      "minZoom": 4.431
+    },
+    {
+      "name": "Peacock Estates",
+      "point": [
+        -1128.7,
+        -2601.2
+      ],
+      "kind": "neighborhood",
+      "boxArea": 332785.5,
+      "minZoom": 5.082
+    },
+    {
+      "name": "Oldby Island",
+      "point": [
+        1562.5,
+        1719.0
+      ],
+      "kind": "neighborhood",
+      "boxArea": 209255.4,
+      "minZoom": 5.645
+    },
+    {
+      "name": "Flamingo Island",
+      "point": [
+        1081.6,
+        3076.2
+      ],
+      "kind": "neighborhood",
+      "boxArea": 149163.6,
+      "minZoom": 6
+    },
+    {
+      "name": "Catalan Island",
+      "point": [
+        216.2,
+        1198.0
+      ],
+      "kind": "neighborhood",
+      "boxArea": 144893.9,
+      "minZoom": 6
+    },
+    {
+      "name": "Casanova Island",
+      "point": [
+        843.8,
+        1340.8
+      ],
+      "kind": "neighborhood",
+      "boxArea": 114518.0,
+      "minZoom": 6
+    },
+    {
+      "name": "Atlantic Island",
+      "point": [
+        821.6,
+        2957.6
+      ],
+      "kind": "neighborhood",
+      "boxArea": 195410.8,
+      "minZoom": 5.728
+    },
+    {
+      "name": "Switchback Point",
+      "point": [
+        -2646.2,
+        6210.4
+      ],
+      "kind": "natural",
+      "boxArea": 213441.4,
+      "minZoom": 5.621
+    },
+    {
+      "name": "Stone Hills",
+      "point": [
+        -4316.8,
+        6268.1
+      ],
+      "kind": "natural",
+      "boxArea": 1708627.3,
+      "minZoom": 3.097
+    },
+    {
+      "name": "Mount Kalaga",
+      "point": [
+        -3367.3,
+        6198.1
+      ],
+      "kind": "natural",
+      "boxArea": 883241.4,
+      "minZoom": 3.898
+    },
+    {
+      "name": "Moreau Cove",
+      "point": [
+        -2497.5,
+        8066.4
+      ],
+      "kind": "natural",
+      "boxArea": 215063.2,
+      "minZoom": 5.612
+    },
+    {
+      "name": "Wild Hog Inlet",
+      "point": [
+        -7381.8,
+        3490.7
+      ],
+      "kind": "water",
+      "boxArea": 212545.0,
+      "minZoom": 5.626
+    },
+    {
+      "name": "Wetman Bay",
+      "point": [
+        -4186.0,
+        -4588.2
+      ],
+      "kind": "water",
+      "boxArea": 827214.1,
+      "minZoom": 3.977
+    },
+    {
+      "name": "Vice City River",
+      "point": [
+        -1457.8,
+        157.7
+      ],
+      "kind": "water",
+      "boxArea": 3007363.5,
+      "minZoom": 2.411
+    },
+    {
+      "name": "Tybee Channel",
+      "point": [
+        -589.0,
+        3961.1
+      ],
+      "kind": "water",
+      "boxArea": 2920670.0,
+      "minZoom": 2.447
+    },
+    {
+      "name": "Turkey Creek",
+      "point": [
+        -3003.8,
+        -3760.2
+      ],
+      "kind": "water",
+      "boxArea": 128922.1,
+      "minZoom": 6
+    },
+    {
+      "name": "Tortoise Lake",
+      "point": [
+        -6501.7,
+        350.6
+      ],
+      "kind": "water",
+      "boxArea": 54917.3,
+      "minZoom": 6
+    },
+    {
+      "name": "Tola Bay",
+      "point": [
+        -5982.6,
+        -1781.0
+      ],
+      "kind": "water",
+      "boxArea": 6799340.2,
+      "minZoom": 1.421
+    },
+    {
+      "name": "Three Toe Lake",
+      "point": [
+        -3877.6,
+        -360.8
+      ],
+      "kind": "water",
+      "boxArea": 190208.6,
+      "minZoom": 5.761
+    },
+    {
+      "name": "Tallaloko River",
+      "point": [
+        -1046.4,
+        6791.5
+      ],
+      "kind": "water",
+      "boxArea": 103920.5,
+      "minZoom": 6
+    },
+    {
+      "name": "Southwind Creek",
+      "point": [
+        -6589.9,
+        -6420.3
+      ],
+      "kind": "water",
+      "boxArea": 976449.1,
+      "minZoom": 3.776
+    },
+    {
+      "name": "Shell Bayou",
+      "point": [
+        -4634.7,
+        -3522.0
+      ],
+      "kind": "water",
+      "boxArea": 143572.7,
+      "minZoom": 6
+    },
+    {
+      "name": "Saputka River",
+      "point": [
+        -4687.7,
+        4547.4
+      ],
+      "kind": "water",
+      "boxArea": 2937779.2,
+      "minZoom": 2.439
+    },
+    {
+      "name": "San Malo Bay",
+      "point": [
+        -6016.0,
+        6784.0
+      ],
+      "kind": "water",
+      "boxArea": 8961347.7,
+      "minZoom": 1.086
+    },
+    {
+      "name": "S-17 Canal",
+      "point": [
+        -1401.6,
+        1422.7
+      ],
+      "kind": "water",
+      "boxArea": 6443044.0,
+      "minZoom": 1.486
+    },
+    {
+      "name": "Purkiss Pool",
+      "point": [
+        -4019.0,
+        5945.5
+      ],
+      "kind": "water",
+      "boxArea": 22528.3,
+      "minZoom": 6
+    },
+    {
+      "name": "Pike River",
+      "point": [
+        -3820.5,
+        6818.9
+      ],
+      "kind": "water",
+      "boxArea": 277428.4,
+      "minZoom": 5.303
+    },
+    {
+      "name": "Peregrine Pass",
+      "point": [
+        -1315.4,
+        -3377.3
+      ],
+      "kind": "water",
+      "boxArea": 1170965.7,
+      "minZoom": 3.556
+    },
+    {
+      "name": "Peregrine Bay",
+      "point": [
+        -1157.0,
+        -3927.4
+      ],
+      "kind": "water",
+      "boxArea": 2660856.9,
+      "minZoom": 2.56
+    },
+    {
+      "name": "Pelican River",
+      "point": [
+        -4270.6,
+        -3573.7
+      ],
+      "kind": "water",
+      "boxArea": 4413600.7,
+      "minZoom": 1.945
+    },
+    {
+      "name": "Pavo Canal",
+      "point": [
+        -1353.6,
+        -2412.1
+      ],
+      "kind": "water",
+      "boxArea": 63659.4,
+      "minZoom": 6
+    },
+    {
+      "name": "Partridge Bay",
+      "point": [
+        -2048.0,
+        8874.7
+      ],
+      "kind": "water",
+      "boxArea": 2440277.2,
+      "minZoom": 2.665
+    },
+    {
+      "name": "Okchiloha Bay",
+      "point": [
+        -4480.0,
+        8576.0
+      ],
+      "kind": "water",
+      "boxArea": 4177244.3,
+      "minZoom": 2.012
+    },
+    {
+      "name": "North Heron River",
+      "point": [
+        -4346.5,
+        -2862.2
+      ],
+      "kind": "water",
+      "boxArea": 569192.1,
+      "minZoom": 4.431
+    },
+    {
+      "name": "Nehrling River",
+      "point": [
+        -5454.5,
+        -348.7
+      ],
+      "kind": "water",
+      "boxArea": 1088632.7,
+      "minZoom": 3.644
+    },
+    {
+      "name": "Muspachee River",
+      "point": [
+        -5430.3,
+        190.4
+      ],
+      "kind": "water",
+      "boxArea": 4186062.9,
+      "minZoom": 2.01
+    },
+    {
+      "name": "Moreau River",
+      "point": [
+        -2688.0,
+        8320.0
+      ],
+      "kind": "water",
+      "boxArea": 3188975.9,
+      "minZoom": 2.34
+    },
+    {
+      "name": "Millport Basin",
+      "point": [
+        -204.0,
+        6777.0
+      ],
+      "kind": "water",
+      "boxArea": 3496858.2,
+      "minZoom": 2.228
+    },
+    {
+      "name": "Manifest Reservoir",
+      "point": [
+        -4583.4,
+        5814.3
+      ],
+      "kind": "water",
+      "boxArea": 9951.1,
+      "minZoom": 6
+    },
+    {
+      "name": "Manifest Creek",
+      "point": [
+        -5510.7,
+        4919.4
+      ],
+      "kind": "water",
+      "boxArea": 93041.3,
+      "minZoom": 6
+    },
+    {
+      "name": "Manatee Bay",
+      "point": [
+        561.3,
+        -1671.5
+      ],
+      "kind": "water",
+      "boxArea": 587204.3,
+      "minZoom": 4.393
+    },
+    {
+      "name": "Lonely Creek",
+      "point": [
+        -2556.7,
+        6387.7
+      ],
+      "kind": "water",
+      "boxArea": 69169.1,
+      "minZoom": 6
+    },
+    {
+      "name": "Leonida Canal",
+      "point": [
+        -2766.4,
+        2586.8
+      ],
+      "kind": "water",
+      "boxArea": 1642869.8,
+      "minZoom": 3.145
+    },
+    {
+      "name": "Leith River",
+      "point": [
+        136.3,
+        4903.9
+      ],
+      "kind": "water",
+      "boxArea": 2412843.2,
+      "minZoom": 2.678
+    },
+    {
+      "name": "Lake Tallaloko",
+      "point": [
+        -1734.3,
+        7127.4
+      ],
+      "kind": "water",
+      "boxArea": 628858.9,
+      "minZoom": 4.31
+    },
+    {
+      "name": "Kelly River",
+      "point": [
+        -4351.7,
+        3632.0
+      ],
+      "kind": "water",
+      "boxArea": 4352715.0,
+      "minZoom": 1.962
+    },
+    {
+      "name": "Kalaga River",
+      "point": [
+        -2468.4,
+        7493.6
+      ],
+      "kind": "water",
+      "boxArea": 3258331.5,
+      "minZoom": 2.314
+    },
+    {
+      "name": "Kalaga River",
+      "point": [
+        -2830.4,
+        5987.7
+      ],
+      "kind": "water",
+      "boxArea": 3258331.5,
+      "minZoom": 2.314
+    },
+    {
+      "name": "Kalaga Reservoir",
+      "point": [
+        -2902.5,
+        6720.9
+      ],
+      "kind": "water",
+      "boxArea": 150956.9,
+      "minZoom": 6
+    },
+    {
+      "name": "Gullet Marsh",
+      "point": [
+        -3789.6,
+        -3866.8
+      ],
+      "kind": "water",
+      "boxArea": 1548178.9,
+      "minZoom": 3.217
+    },
+    {
+      "name": "Gooseneck Channel",
+      "point": [
+        -7647.7,
+        -6527.6
+      ],
+      "kind": "water",
+      "boxArea": 1803940.9,
+      "minZoom": 3.031
+    },
+    {
+      "name": "Gavin's Creek",
+      "point": [
+        -4633.5,
+        -3145.8
+      ],
+      "kind": "water",
+      "boxArea": 499894.5,
+      "minZoom": 4.589
+    },
+    {
+      "name": "Gambit Bay",
+      "point": [
+        -2717.3,
+        -5412.3
+      ],
+      "kind": "water",
+      "boxArea": 6825834.9,
+      "minZoom": 1.416
+    },
+    {
+      "name": "Fuzzard Drain Canal",
+      "point": [
+        -2488.3,
+        -2399.7
+      ],
+      "kind": "water",
+      "boxArea": 5397620.8,
+      "minZoom": 1.701
+    },
+    {
+      "name": "Fotheringham Inlet",
+      "point": [
+        -6746.3,
+        3891.8
+      ],
+      "kind": "water",
+      "boxArea": 134098.2,
+      "minZoom": 6
+    },
+    {
+      "name": "Emerald River",
+      "point": [
+        -4394.1,
+        2055.5
+      ],
+      "kind": "water",
+      "boxArea": 2388250.3,
+      "minZoom": 2.691
+    },
+    {
+      "name": "Elysian Creek",
+      "point": [
+        -1729.2,
+        -1688.4
+      ],
+      "kind": "water",
+      "boxArea": 358368.0,
+      "minZoom": 4.993
+    },
+    {
+      "name": "Edge Canal",
+      "point": [
+        -2599.8,
+        4248.3
+      ],
+      "kind": "water",
+      "boxArea": 568337.7,
+      "minZoom": 4.433
+    },
+    {
+      "name": "Draper Bay",
+      "point": [
+        -7477.3,
+        4359.3
+      ],
+      "kind": "water",
+      "boxArea": 3805710.8,
+      "minZoom": 2.125
+    },
+    {
+      "name": "Cottonmouth Lake",
+      "point": [
+        -3505.8,
+        -4866.1
+      ],
+      "kind": "water",
+      "boxArea": 734101.4,
+      "minZoom": 4.122
+    },
+    {
+      "name": "Catalan Bay",
+      "point": [
+        605.5,
+        2.4
+      ],
+      "kind": "water",
+      "boxArea": 25006350.1,
+      "minZoom": 0
+    },
+    {
+      "name": "Caprice City Canal",
+      "point": [
+        -3529.6,
+        -974.9
+      ],
+      "kind": "water",
+      "boxArea": 5879539.9,
+      "minZoom": 1.597
+    },
+    {
+      "name": "Capri Sound",
+      "point": [
+        -7856.8,
+        593.3
+      ],
+      "kind": "water",
+      "boxArea": 6842463.0,
+      "minZoom": 1.413
+    },
+    {
+      "name": "Cannon Sound",
+      "point": [
+        -2743.6,
+        -4449.8
+      ],
+      "kind": "water",
+      "boxArea": 1161298.8,
+      "minZoom": 3.566
+    },
+    {
+      "name": "Burial Creek",
+      "point": [
+        -5792.5,
+        1375.1
+      ],
+      "kind": "water",
+      "boxArea": 93448.5,
+      "minZoom": 6
+    },
+    {
+      "name": "Bright Maw Pass",
+      "point": [
+        -2284.7,
+        -3985.8
+      ],
+      "kind": "water",
+      "boxArea": 560888.6,
+      "minZoom": 4.449
+    },
+    {
+      "name": "Borrachero Sound",
+      "point": [
+        -8236.0,
+        2859.9
+      ],
+      "kind": "water",
+      "boxArea": 7657486.0,
+      "minZoom": 1.277
+    },
+    {
+      "name": "Bobcat Creek",
+      "point": [
+        -5908.9,
+        -2620.5
+      ],
+      "kind": "water",
+      "boxArea": 406374.6,
+      "minZoom": 4.84
+    },
+    {
+      "name": "Bobcat Bight",
+      "point": [
+        -6874.0,
+        -1180.1
+      ],
+      "kind": "water",
+      "boxArea": 982262.3,
+      "minZoom": 3.769
+    },
+    {
+      "name": "Big Pine Creek",
+      "point": [
+        -4542.3,
+        -2252.7
+      ],
+      "kind": "water",
+      "boxArea": 1161008.9,
+      "minZoom": 3.566
+    },
+    {
+      "name": "Belville Canal",
+      "point": [
+        -1742.5,
+        2512.9
+      ],
+      "kind": "water",
+      "boxArea": 2704408.5,
+      "minZoom": 2.54
+    },
+    {
+      "name": "Atlee River",
+      "point": [
+        -3230.4,
+        -4001.5
+      ],
+      "kind": "water",
+      "boxArea": 1011449.3,
+      "minZoom": 3.733
+    },
+    {
+      "name": "Adler Creek",
+      "point": [
+        -4063.0,
+        7413.8
+      ],
+      "kind": "water",
+      "boxArea": 335838.0,
+      "minZoom": 5.071
+    },
+    {
+      "name": "Y Hotel",
+      "point": [
+        1986.9,
+        1601.4
+      ],
+      "kind": "property",
+      "boxArea": 17977.6,
+      "minZoom": 6
+    },
+    {
+      "name": "Willard Center",
+      "point": [
+        1470.6,
+        1253.3
+      ],
+      "kind": "property",
+      "boxArea": 10648.0,
+      "minZoom": 6
+    },
+    {
+      "name": "Wild Hog Airfield",
+      "point": [
+        -7227.4,
+        3201.8
+      ],
+      "kind": "property",
+      "boxArea": 743705.5,
+      "minZoom": 4.107
+    },
+    {
+      "name": "Waste Services",
+      "point": [
+        -1980.5,
+        2108.7
+      ],
+      "kind": "property",
+      "boxArea": 1927284.8,
+      "minZoom": 2.951
+    },
+    {
+      "name": "Vice Shores Mall",
+      "point": [
+        1970.9,
+        971.1
+      ],
+      "kind": "property",
+      "boxArea": 4697.1,
+      "minZoom": 6
+    },
+    {
+      "name": "Vice Gardens Plaza",
+      "point": [
+        -1354.5,
+        -585.5
+      ],
+      "kind": "property",
+      "boxArea": 7591.6,
+      "minZoom": 6
+    },
+    {
+      "name": "Vice Civic Center",
+      "point": [
+        -890.9,
+        83.3
+      ],
+      "kind": "property",
+      "boxArea": 15955.4,
+      "minZoom": 6
+    },
+    {
+      "name": "Vice City Plaza",
+      "point": [
+        -433.9,
+        1584.6
+      ],
+      "kind": "property",
+      "boxArea": 18064.9,
+      "minZoom": 6
+    },
+    {
+      "name": "Vice City Oceanarium",
+      "point": [
+        27.3,
+        -1636.9
+      ],
+      "kind": "property",
+      "boxArea": 412196.8,
+      "minZoom": 4.823
+    },
+    {
+      "name": "Tucker's Citrus Farm",
+      "point": [
+        -4112.3,
+        3240.8
+      ],
+      "kind": "property",
+      "boxArea": 853682.4,
+      "minZoom": 3.939
+    },
+    {
+      "name": "Tortoise Head Power Station",
+      "point": [
+        -1536.6,
+        -3599.9
+      ],
+      "kind": "property",
+      "boxArea": 439500.5,
+      "minZoom": 4.745
+    },
+    {
+      "name": "Tisha-Wocka Flea Market",
+      "point": [
+        -2792.9,
+        722.7
+      ],
+      "kind": "property",
+      "boxArea": 84010.1,
+      "minZoom": 6
+    },
+    {
+      "name": "Thrillbilly Mud Club",
+      "point": [
+        -4026.4,
+        4601.8
+      ],
+      "kind": "property",
+      "boxArea": 1633624.4,
+      "minZoom": 3.152
+    },
+    {
+      "name": "Tallaloko Lakeside Resort",
+      "point": [
+        -1983.6,
+        7151.1
+      ],
+      "kind": "property",
+      "boxArea": 402899.2,
+      "minZoom": 4.85
+    },
+    {
+      "name": "Sundown Private Airfield",
+      "point": [
+        -852.3,
+        4450.7
+      ],
+      "kind": "property",
+      "boxArea": 413798.2,
+      "minZoom": 4.818
+    },
+    {
+      "name": "Sun International Mall",
+      "point": [
+        -621.7,
+        -96.6
+      ],
+      "kind": "property",
+      "boxArea": 3020.8,
+      "minZoom": 6
+    },
+    {
+      "name": "Southside Plaza",
+      "point": [
+        -1672.1,
+        -2079.4
+      ],
+      "kind": "property",
+      "boxArea": 4136.8,
+      "minZoom": 6
+    },
+    {
+      "name": "Sixth & Harper",
+      "point": [
+        1612.3,
+        257.5
+      ],
+      "kind": "property",
+      "boxArea": 22466.2,
+      "minZoom": 6
+    },
+    {
+      "name": "Shoreline Market",
+      "point": [
+        -280.3,
+        74.3
+      ],
+      "kind": "property",
+      "boxArea": 113777.3,
+      "minZoom": 6
+    },
+    {
+      "name": "Shady Grove Mall",
+      "point": [
+        -759.5,
+        -282.4
+      ],
+      "kind": "property",
+      "boxArea": 8874.5,
+      "minZoom": 6
+    },
+    {
+      "name": "Sahara Network Data Center",
+      "point": [
+        -4338.1,
+        -1784.4
+      ],
+      "kind": "property",
+      "boxArea": 253493.5,
+      "minZoom": 5.413
+    },
+    {
+      "name": "Sahara Arena",
+      "point": [
+        -240.2,
+        447.0
+      ],
+      "kind": "property",
+      "boxArea": 125811.0,
+      "minZoom": 6
+    },
+    {
+      "name": "Rusty Town",
+      "point": [
+        -6873.5,
+        624.9
+      ],
+      "kind": "property",
+      "boxArea": 12085.2,
+      "minZoom": 6
+    },
+    {
+      "name": "Rimini Mall",
+      "point": [
+        -319.1,
+        2169.2
+      ],
+      "kind": "property",
+      "boxArea": 4008.5,
+      "minZoom": 6
+    },
+    {
+      "name": "Pegassi Residences",
+      "point": [
+        -7.0,
+        -935.8
+      ],
+      "kind": "property",
+      "boxArea": 4754.0,
+      "minZoom": 6
+    },
+    {
+      "name": "Paradise RV Park",
+      "point": [
+        -4087.3,
+        -3041.4
+      ],
+      "kind": "property",
+      "boxArea": 279372.8,
+      "minZoom": 5.295
+    },
+    {
+      "name": "Panos Plaza",
+      "point": [
+        -319.7,
+        719.2
+      ],
+      "kind": "property",
+      "boxArea": 140123.4,
+      "minZoom": 6
+    },
+    {
+      "name": "Ondas Court",
+      "point": [
+        1578.9,
+        622.6
+      ],
+      "kind": "property",
+      "boxArea": 2209.6,
+      "minZoom": 6
+    },
+    {
+      "name": "Mount Hailes Country Club",
+      "point": [
+        -1073.9,
+        5426.5
+      ],
+      "kind": "property",
+      "boxArea": 1442787.5,
+      "minZoom": 3.302
+    },
+    {
+      "name": "Moreau Pass State Park",
+      "point": [
+        -2836.4,
+        8088.6
+      ],
+      "kind": "property",
+      "boxArea": 340483.3,
+      "minZoom": 5.055
+    },
+    {
+      "name": "Morale's Mini Mall",
+      "point": [
+        -1765.8,
+        -2202.7
+      ],
+      "kind": "property",
+      "boxArea": 3921.3,
+      "minZoom": 6
+    },
+    {
+      "name": "Mile Zero Air Station",
+      "point": [
+        -7114.9,
+        -6759.4
+      ],
+      "kind": "property",
+      "boxArea": 2978808.2,
+      "minZoom": 2.423
+    },
+    {
+      "name": "MacAlister Gold Mine",
+      "point": [
+        -3568.7,
+        7632.1
+      ],
+      "kind": "property",
+      "boxArea": 1126009.1,
+      "minZoom": 3.603
+    },
+    {
+      "name": "Leonida State Prison",
+      "point": [
+        -5126.4,
+        1676.3
+      ],
+      "kind": "property",
+      "boxArea": 320780.3,
+      "minZoom": 5.127
+    },
+    {
+      "name": "Leonida RC Raceway",
+      "point": [
+        -4169.4,
+        -3004.8
+      ],
+      "kind": "property",
+      "boxArea": 2950.1,
+      "minZoom": 6
+    },
+    {
+      "name": "Leaf Links Country Club",
+      "point": [
+        612.0,
+        2544.1
+      ],
+      "kind": "property",
+      "boxArea": 478441.1,
+      "minZoom": 4.642
+    },
+    {
+      "name": "Jules Shopping",
+      "point": [
+        -1008.2,
+        1515.8
+      ],
+      "kind": "property",
+      "boxArea": 2165.3,
+      "minZoom": 6
+    },
+    {
+      "name": "Howe Dairy",
+      "point": [
+        -4822.5,
+        3248.0
+      ],
+      "kind": "property",
+      "boxArea": 357168.8,
+      "minZoom": 4.997
+    },
+    {
+      "name": "Hot Skidz Go-Karting",
+      "point": [
+        -189.5,
+        3716.0
+      ],
+      "kind": "property",
+      "boxArea": 21189.6,
+      "minZoom": 6
+    },
+    {
+      "name": "Henry J Edwards Airport",
+      "point": [
+        -5733.9,
+        -2544.8
+      ],
+      "kind": "property",
+      "boxArea": 527354.3,
+      "minZoom": 4.524
+    },
+    {
+      "name": "Hamlet Plaza",
+      "point": [
+        -2239.6,
+        -3269.0
+      ],
+      "kind": "property",
+      "boxArea": 5389.4,
+      "minZoom": 6
+    },
+    {
+      "name": "Hamlet Correctional Institution",
+      "point": [
+        -2834.4,
+        -2820.1
+      ],
+      "kind": "property",
+      "boxArea": 213045.6,
+      "minZoom": 5.624
+    },
+    {
+      "name": "Gellhorn International Raceway",
+      "point": [
+        -6512.8,
+        1972.4
+      ],
+      "kind": "property",
+      "boxArea": 3429802.3,
+      "minZoom": 2.252
+    },
+    {
+      "name": "Gator Plaza",
+      "point": [
+        -1848.5,
+        -2426.5
+      ],
+      "kind": "property",
+      "boxArea": 110246.2,
+      "minZoom": 6
+    },
+    {
+      "name": "Galaxy Mall",
+      "point": [
+        -491.2,
+        4782.7
+      ],
+      "kind": "property",
+      "boxArea": 6379.7,
+      "minZoom": 6
+    },
+    {
+      "name": "G. Gemstone Plaza",
+      "point": [
+        -620.8,
+        -163.9
+      ],
+      "kind": "property",
+      "boxArea": 1020.6,
+      "minZoom": 6
+    },
+    {
+      "name": "Fleeca Field",
+      "point": [
+        -1585.1,
+        1092.6
+      ],
+      "kind": "property",
+      "boxArea": 290027.7,
+      "minZoom": 5.249
+    },
+    {
+      "name": "Father Scrumpy's Red Apple Orchard",
+      "point": [
+        -6013.0,
+        5279.9
+      ],
+      "kind": "property",
+      "boxArea": 792266.1,
+      "minZoom": 4.03
+    },
+    {
+      "name": "Excelsior Plaza",
+      "point": [
+        -2592.7,
+        -3170.2
+      ],
+      "kind": "property",
+      "boxArea": 2592.7,
+      "minZoom": 6
+    },
+    {
+      "name": "Evergreen Mall",
+      "point": [
+        -238.2,
+        3986.7
+      ],
+      "kind": "property",
+      "boxArea": 259086.8,
+      "minZoom": 5.386
+    },
+    {
+      "name": "Elwood Lewis Village",
+      "point": [
+        -957.9,
+        -1038.2
+      ],
+      "kind": "property",
+      "boxArea": 40919.5,
+      "minZoom": 6
+    },
+    {
+      "name": "Delfin Mall",
+      "point": [
+        -1146.8,
+        1010.7
+      ],
+      "kind": "property",
+      "boxArea": 3429.4,
+      "minZoom": 6
+    },
+    {
+      "name": "Decor Plaza",
+      "point": [
+        -227.2,
+        2196.7
+      ],
+      "kind": "property",
+      "boxArea": 11910.6,
+      "minZoom": 6
+    },
+    {
+      "name": "Crossroad Park Minimall",
+      "point": [
+        -6382.7,
+        3868.7
+      ],
+      "kind": "property",
+      "boxArea": 13509.2,
+      "minZoom": 6
+    },
+    {
+      "name": "Cortland Park",
+      "point": [
+        -427.8,
+        -1889.5
+      ],
+      "kind": "property",
+      "boxArea": 238924.2,
+      "minZoom": 5.484
+    },
+    {
+      "name": "Cipher Mall",
+      "point": [
+        -1372.0,
+        798.5
+      ],
+      "kind": "property",
+      "boxArea": 1415.8,
+      "minZoom": 6
+    },
+    {
+      "name": "Chateau Cellerica",
+      "point": [
+        -1579.9,
+        3317.6
+      ],
+      "kind": "property",
+      "boxArea": 369451.1,
+      "minZoom": 4.956
+    },
+    {
+      "name": "Centro Shopping Mall",
+      "point": [
+        -1301.5,
+        420.2
+      ],
+      "kind": "property",
+      "boxArea": 9304.5,
+      "minZoom": 6
+    },
+    {
+      "name": "Cellerica",
+      "point": [
+        -1345.5,
+        2808.0
+      ],
+      "kind": "property",
+      "boxArea": 121423.4,
+      "minZoom": 6
+    },
+    {
+      "name": "Bounty Plaza Mall",
+      "point": [
+        -1320.5,
+        -1636.8
+      ],
+      "kind": "property",
+      "boxArea": 30559.3,
+      "minZoom": 6
+    },
+    {
+      "name": "Boone Speedway",
+      "point": [
+        -3118.5,
+        -3378.4
+      ],
+      "kind": "property",
+      "boxArea": 98804.6,
+      "minZoom": 6
+    },
+    {
+      "name": "Belville Strip Mall",
+      "point": [
+        -1276.0,
+        2884.3
+      ],
+      "kind": "property",
+      "boxArea": 7848.9,
+      "minZoom": 6
+    },
+    {
+      "name": "Artist Village",
+      "point": [
+        -2924.4,
+        -6381.8
+      ],
+      "kind": "property",
+      "boxArea": 12392.4,
+      "minZoom": 6
+    },
+    {
+      "name": "Ambrosia Rodeo Association",
+      "point": [
+        -3248.6,
+        4455.1
+      ],
+      "kind": "property",
+      "boxArea": 164018.2,
+      "minZoom": 5.941
+    },
+    {
+      "name": "Ambrosia Raceway Park",
+      "point": [
+        -2944.8,
+        4721.8
+      ],
+      "kind": "property",
+      "boxArea": 107492.4,
+      "minZoom": 6
+    },
+    {
+      "name": "Allied Crystal",
+      "point": [
+        -2832.1,
+        3588.7
+      ],
+      "kind": "property",
+      "boxArea": 952048.2,
+      "minZoom": 3.807
+    },
+    {
+      "name": "Abajo Village",
+      "point": [
+        -822.1,
+        -247.4
+      ],
+      "kind": "property",
+      "boxArea": 2552.7,
+      "minZoom": 6
+    }
+  ]
+}
