@@ -149,7 +149,7 @@ gtadb.Map = function() {
         minY: -16000,
         maxY: 16000,
         minZ: 0,
-        maxZ: 7,
+        maxZ: 9,
         x: null,
         y: null,
         z: null,
@@ -352,6 +352,7 @@ gtadb.Map = function() {
             gta6: self.gta6,
             mapMode: self.mapMode,
             dimension: self.dimension,
+            maxZ: self.maxZ,
             parentElement: document.body,
             selected: self.l,
             tileOverlays: self.tileOverlays,
@@ -927,7 +928,7 @@ gtadb.Map = function() {
         self.keyboardShortcutsElement = document.createElement("div")
         self.keyboardShortcutsElement.style.margin = "8px"
         self.keyboardShortcutsElement.innerHTML = `<table>
-            <tr><td>0 1 2 3 4 5 6 7</td><td>Set zoom level</td></tr>
+            <tr><td>0 1 2 3 4 5 6 7 8 9</td><td>Set zoom level</td></tr>
             <tr><td>&ndash;</td><td>Zoom out</td></tr>
             <tr><td>=</td><td>Zoom in</td></tr>
             <tr><td>WHEEL</td><td>Zoom</td></tr>
@@ -1608,7 +1609,7 @@ gtadb.Map = function() {
         self.updateRemoveItemButton()
         self.renderItem()
         self.maps.set({
-            selected: self.l,
+            selected: self.l || null,   // no landmark in the hash: undefined, which maps.set would ignore
         })
         if (self.mapMode == "gta") {
             self.panGooglemaps(id)
@@ -1645,7 +1646,7 @@ gtadb.Map = function() {
             self.setTarget(
                 landmark.igCoordinates[0],
                 landmark.igCoordinates[1],
-                5
+                Math.max(self.targetZ, 7)   // at least 7, never zooming out
             )
         } else {
             if (!landmark.rlCoordinates) {
