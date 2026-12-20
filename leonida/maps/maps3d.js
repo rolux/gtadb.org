@@ -745,6 +745,12 @@ gtadb.Map3D = function(options) {
             Math.max(2, self.distance / 10000),
             120000
         );
+        if (self.getProjectionOffset) {
+            const [x, y] = self.getProjectionOffset();
+            // The perspective divide uses -z, so negate the offsets.
+            projection[8] = -x;
+            projection[9] = -y;
+        }
         return mat4Multiply(projection, lookAt(cameraEye(), self.target, [0, 1, 0]));
     }
     function elevationFromValue(value) {
@@ -816,8 +822,9 @@ gtadb.Map3D = function(options) {
     function screenRay(clientX, clientY) {
         const rect = self.scene.getBoundingClientRect();
         if (!rect.width || !rect.height) return null;
-        const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
-        const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
+        const [offsetX, offsetY] = self.getProjectionOffset?.() ?? [0, 0];
+        const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1 - offsetX;
+        const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2 - offsetY;
         const eye = cameraEye();
         const forward = normalize(subtract(self.target, eye));
         let right = cross(forward, [0, 1, 0]);

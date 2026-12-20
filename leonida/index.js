@@ -34,7 +34,7 @@
         "routeImages", "routeOverlay", "routeSegments", "routeStatus", "searchClearButton", "searchInput", "searchResults",
         "searchView", "selectionAddress", "selectionCard", "selectionImage", "selectionName", "waypointFields",
     ].map(id => [id, document.getElementById(id)]));
-    const transportButtons = document.querySelectorAll(".transport-modes button");
+    const transportButtons = document.querySelectorAll(".transport-modes button[data-preference]");
     const state = {
         geo: null, category: null, categoryMarkers: [], placeMarkers: [], circlePlaces: new Set(),
         activeWaypoint: null, dimension: "2d", hover: null, map: null, markerPlaces: [], markerSelectedAt: 0, request: 0,
@@ -293,7 +293,7 @@
         "major natural": {color: "#80ff80"},
         "major water": {color: "#80c0ff"},
         locality: {weight: 700},
-        district: {weight: 700},
+        district: {},
         area: {uppercase: true},
         neighborhood: {},
         natural: {color: "#80ff80"},
@@ -467,7 +467,7 @@
         state.dimension = view;
         state.map = gtadb.Maps({
             buildings, showBuildings: buildingVisibility === "on", clickToPan: false, focused: true, parentElement: document.body, v: 6, dimension: state.dimension,
-            mapMode: "gta", gta6: {x, y, z, tileSet: STYLE_OPTIONS[style], tileSets},
+            mapMode: "gta", getProjectionOffset, gta6: {x, y, z, tileSet: STYLE_OPTIONS[style], tileSets},
         });
         document.addEventListener("mousedown", function(event) {
             const marker = event.target.closest?.(".marker");
@@ -903,7 +903,7 @@
         elements.selectionAddress.textContent = place.address || "";
         elements.selectionCard.hidden = false;
         updateMarkers();
-        if (pan) state.map.set({x: place.point[0], y: place.point[1], z: 4});
+        if (pan) positionOnMap(place.point, 4);
     }
 
     function clearSelection() {
@@ -1022,7 +1022,7 @@
         renderWaypointFields();
         updateMarkers(null);
         updateDirectionActions();
-        if (pan) state.map.set({x: place.point[0], y: place.point[1], z: 4});
+        if (pan) positionOnMap(place.point, 4);
         requestRoute();
     }
 
@@ -1438,9 +1438,33 @@
         else updateMarkers(event?.metaKey && state.selectedWaypoint === index ? null : index);
     }
 
+    function visibleMapViewport() {
+        const panel = document.getElementById("panel").getBoundingClientRect();
+        const mobile = matchMedia("(max-width: 700px)").matches;
+        const left = mobile ? 0 : panel.right;
+        return {
+            left,
+            width: Math.max(1, innerWidth - left),
+            height: Math.max(1, mobile ? panel.top : innerHeight),
+        };
+    }
+
+    function getProjectionOffset() {
+        const {left, width, height} = visibleMapViewport();
+        return [(2 * left + width) / innerWidth - 1, 1 - height / innerHeight];
+    }
+
+    function positionOnMap([x, y], zoom, viewport = visibleMapViewport()) {
+        if (state.dimension === "2d") {
+            const metersPerPixel = MAP_METERS / (1024 * 2 ** zoom);
+            x -= (viewport.left + (viewport.width - innerWidth) / 2) * metersPerPixel;
+            y += (viewport.height - innerHeight) / 2 * metersPerPixel;
+        }
+        state.map.set({x, y, z: zoom});
+    }
+
     function centerOn(point, minimumZoom = 0) {
-        const mapState = state.map.get();
-        state.map.set({x: point[0], y: point[1], z: Math.max(mapState.z, minimumZoom)});
+        positionOnMap(point, Math.max(state.map.get().z, minimumZoom));
     }
 
     function showRoute(route) {
@@ -1465,12 +1489,9 @@
 
     function fitPoints(points, maximumZoom = 5) {
         if (!points?.length) return;
-        const panelRight = document.getElementById("panel").getBoundingClientRect().right;
-        const availableWidth = Math.max(160, innerWidth - panelRight);
-        const marginX = availableWidth * 0.05;
-        const marginY = innerHeight * 0.05;
-        const widthPixels = Math.max(1, availableWidth - marginX * 2);
-        const heightPixels = Math.max(1, innerHeight - marginY * 2);
+        const viewport = visibleMapViewport();
+        const widthPixels = viewport.width * 0.9;
+        const heightPixels = viewport.height * 0.9;
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
         for (const point of points) {
             minX = Math.min(minX, point[0]); maxX = Math.max(maxX, point[0]);
@@ -1479,9 +1500,7 @@
         const minimumMetersPerPixel = MAP_METERS / (1024 * 2 ** maximumZoom);
         const metersPerPixel = Math.max((maxX - minX) / widthPixels, (maxY - minY) / heightPixels, minimumMetersPerPixel);
         const zoom = Math.max(0, Math.min(maximumZoom, Math.log2(MAP_METERS / (1024 * metersPerPixel))));
-        const visibleCenterX = panelRight + availableWidth / 2;
-        const mapX = (minX + maxX) / 2 - (visibleCenterX - innerWidth / 2) * metersPerPixel;
-        state.map.set({x: mapX, y: (minY + maxY) / 2, z: zoom});
+        positionOnMap([(minX + maxX) / 2, (minY + maxY) / 2], zoom, viewport);
     }
 
     function renderRouteOverlay() {
@@ -1588,12 +1607,13 @@
         if (state.pointerInPanel) {
             let note = "";
             if (state.preferencesOpen) {
-                note = "In-game duration based on the Leonida Mean Minute (5 seconds in real life)";
+                note = "In-game duration based on the Leonida Mean Minute (5\u00a0seconds in real life)";
             } else {
                 const now = new Date();
                 const day = now.toLocaleDateString("en-US", {weekday: "short"});
-                const time = now.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", hour12: true});
-                note = `Public transit schedule based on local day and time (${day}, ${time})`;
+                const time = now.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", hour12: true})
+                    .replace(/\s+/g, "\u00a0");
+                note = `Public transit schedule based on local day and time (${day},\u00a0${time})`;
             }
             if (elements.coordinateLine.textContent !== note) elements.coordinateLine.textContent = note;
             elements.locationLine.textContent = "";

@@ -348,7 +348,8 @@ input[type="search"]:focus { border-color: #a0a0a8; }
 .selection-address { margin: 0 0 8px; padding-inline: 4px; color: var(--muted); font-size: 14px; line-height: 1.4; }
 .direction-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .direction-actions button { min-height: var(--control-size); }
-.direction-actions button:disabled { cursor: default; opacity: .45; }
+.direction-actions button:disabled { cursor: default; }
+.direction-actions button:disabled img { opacity: .5; }
 .transport-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-end: auto; }
 .waypoint-fields { display: grid; gap: 8px; margin-top: 8px; }
 .waypoint-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; align-items: center; }

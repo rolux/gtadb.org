@@ -572,6 +572,7 @@ gtadb.Maps = function(options) {
                     showBuildings: self.showBuildings,
                     focused: self.focused,
                     getElevation: that.getElevation,
+                    getProjectionOffset: self.getProjectionOffset,
                     landmarks: self.landmarks,
                     currentLandmarks: self.currentLandmarks,
                     parentElement: self.element,
