@@ -18,6 +18,7 @@
     // (the leading _ keeps it out of upload-leonida.sh)
     const GEOLIB = LOCAL ? "/_gtageolib/" : "https://gtadb.org/gtageolib/";
     const ICONS = GEOLIB + "images/places/";
+    const BUTTON_ICONS = LOCAL ? "_images/" : "https://gtadb.org/images/";
     // icons with a black symbol that turns white when selected (the store icons)
     const RECOLOR = new Set(["bar", "bargain", "beer", "carwash", "casual", "convenience", "deli", "electronics",
         "fastfood", "fleamarket", "flowers", "food", "formal", "gas", "gunrange", "guns", "hair", "ice", "jewels",
@@ -25,7 +26,7 @@
         "streetfood", "tattoos", "thrift"]);
     const VEHICLE_MODE = {BUS: "bus", RAIL: "train", SUBWAY: "metro", FERRY: "ferry"};
     const elements = Object.fromEntries([
-        "selectedPlaceMarkers", "categoryMarkers", "categoryPlaces", "categorySearch", "categoryInput", "categoryCount", "categoryResults", "categoryClearButton", "addStopButton", "clearButton", "closePhotoButton", "coordinateLine", "directions", "directionsButton", "expandedPhoto", "itinerary",
+        "selectedPlaceMarkers", "categoryMarkers", "categoryPlaces", "categoryCount", "addStopButton", "clearButton", "closePhotoButton", "coordinateLine", "directions", "directionsButton", "expandedPhoto", "itinerary",
         "locationLine", "nextPhotoButton", "notice", "panelContent", "panelHeader", "photoAddress", "photoName",
         "photoViewer", "alternatePhotoButton", "alternatePhoto", "preferences",
         "preferencesButton", "previousPhotoButton",
@@ -40,10 +41,23 @@
         route: null, routePlaces: [], pendingRoutePlaces: [], routing: false, selected: null, selectedWaypoint: null,
         syncedDimension: null, syncedRoute: null, waypoints: [],
         geoReady: false, pointerInPanel: false, mapPointerStart: null, preferencesOpen: false,
-        preferences: {buildings: "wireframes", view: "2d", buildingVisibility: "off", style: "Terrain", distance: "miles", duration: "real-life", car: true, bus: false, metro: false, train: false, ...DEFAULT_VIEW},
+        preferences: {buildings: "wireframes", view: "2d", buildingVisibility: "off", style: "Terrain", distance: "miles", duration: "real-life", car: true, bus: false, train: false, ferry: true, ...DEFAULT_VIEW},
         selectedStep: null,
         syncedSelectedStep: null,
     };
+
+    function setButtonIcon(button, icon) {
+        let image = button.firstElementChild;
+        if (!image) {
+            image = document.createElement("img");
+            image.alt = "";
+            button.append(image);
+        }
+        const src = BUTTON_ICONS + "button" + icon + ".png";
+        if (image.getAttribute("src") !== src) image.src = src;
+    }
+
+    document.querySelectorAll("button[data-icon]").forEach(button => setButtonIcon(button, button.dataset.icon));
 
     function formatQuantity(value, unit) {
         return `${value.toLocaleString("en-US")}\u00a0${unit}`;
@@ -553,8 +567,8 @@
         }).filter(function(match) { return match.place; });
     }
 
-    function categorySuggestions(query, showAll = false) {
-        if (!query.trim() && !showAll) return [];
+    function categorySuggestions(query) {
+        if (!query.trim()) return [];
         return state.geo.getCategories(query).map(function(category) {
             return {type: "category", id: category.keyword, name: category.keyword,
                 detail: formatUnit(category.count, "location")};
@@ -577,14 +591,11 @@
         }
         elements.categoryPlaces.hidden = !state.category || Boolean(state.selected)
             || state.routing || state.preferencesOpen;
-        elements.categorySearch.hidden = !state.category || Boolean(state.selected) || state.routing || state.preferencesOpen;
-        elements.searchView.hidden = state.preferencesOpen || state.routing || Boolean(state.category && !state.selected);
+        elements.searchView.hidden = state.preferencesOpen || state.routing;
+        updateCategoryCount();
         const backToCategory = Boolean(state.category && state.selected);
         elements.searchClearButton.hidden = !state.selected;
-        elements.searchClearButton.textContent = backToCategory ? "←" : "×";
-        elements.searchClearButton.classList.toggle("back-symbol", backToCategory);
         elements.searchClearButton.setAttribute("aria-label", backToCategory ? "Back to category results" : "Clear selection");
-        if (elements.categorySearch.hidden) closeSuggestions(elements.categoryInput, elements.categoryResults);
         if (elements.searchView.hidden) closeSuggestions(elements.searchInput, elements.searchResults);
     }
 
@@ -687,14 +698,9 @@
         });
     }
 
-    function clearCategory() {
-        for (const record of state.markerPlaces) {
-            if (state.categoryMarkers.some(function(marker) { return marker.place.id === record.place.id; })) {
-                state.circlePlaces.add(record.place.id);
-            }
-        }
-        resetCategory();
-        updateMarkers();
+    function updateCategoryCount() {
+        elements.categoryCount.hidden = !state.category || Boolean(state.selected)
+            || elements.searchInput.value !== state.category;
     }
 
     function resetCategory() {
@@ -702,11 +708,8 @@
         for (const marker of state.categoryMarkers) marker.element.remove();
         state.categoryMarkers = [];
         elements.categoryMarkers.hidden = true;
-        elements.categorySearch.hidden = true;
-        elements.categoryInput.value = "";
+        elements.categoryCount.hidden = true;
         elements.categoryCount.textContent = "";
-        closeSuggestions(elements.categoryInput, elements.categoryResults);
-        elements.categoryResults.replaceChildren();
         elements.categoryPlaces.replaceChildren();
         elements.categoryPlaces.hidden = true;
     }
@@ -715,10 +718,9 @@
         hideSearchResults();
         resetCategory();
         state.category = keyword;
-        elements.categoryInput.value = keyword;
+        elements.searchInput.value = keyword;
         const matches = categoryMatches(keyword);
         elements.categoryCount.textContent = formatUnit(matches.length, "location");
-        elements.categoryCount.hidden = false;
         for (const match of matches) {
             state.categoryMarkers.push(createPlaceMarker(match.place, match));
         }
@@ -864,13 +866,12 @@
         });
     }
 
-    function renderCategorySearch() {
-        renderResults(categorySuggestions(elements.categoryInput.value, true).slice(0, 10), elements.categoryInput, elements.categoryResults, function(category) {
-            selectCategory(category.name);
-        });
-    }
-
     function renderMainSearch() {
+        if (state.category && !state.selected && !elements.searchInput.value.trim()) {
+            resetCategory();
+            updateMarkers();
+        }
+        updateCategoryCount();
         populateResults(elements.searchInput, elements.searchResults, place => {
             closeSuggestions(elements.searchInput, elements.searchResults);
             if (place.kind === "category") {
@@ -910,7 +911,7 @@
         closePhoto();
         state.selectedWaypoint = null;
         state.selected = null;
-        elements.searchInput.value = "";
+        elements.searchInput.value = state.category || "";
         elements.routeImages.replaceChildren();
         elements.routeImages.hidden = true;
         elements.selectionImage.hidden = true;
@@ -982,16 +983,16 @@
             });
             const remove = document.createElement("button");
             remove.type = "button";
-            remove.className = "waypoint-control";
+            remove.className = "waypoint-control icon-button";
             remove.setAttribute("aria-label", `Remove ${waypointPlaceholder(index)}`);
-            remove.textContent = "−";
+            setButtonIcon(remove, "Remove");
             remove.hidden = state.waypoints.length !== 3;
             remove.addEventListener("click", () => removeWaypoint(index));
             const insert = document.createElement("button");
             insert.type = "button";
-            insert.className = "waypoint-control";
+            insert.className = "waypoint-control icon-button";
             insert.setAttribute("aria-label", `Add destination after ${waypointPlaceholder(index)}`);
-            insert.textContent = "+";
+            setButtonIcon(insert, "Add");
             insert.hidden = state.waypoints.length >= 3
                 || (state.waypoints.length === 2 && !state.waypoints[1]);
             insert.addEventListener("click", () => insertWaypointAfter(index));
@@ -1126,11 +1127,11 @@
         state.waypoints = [];
         elements.directions.hidden = true;
         elements.searchView.hidden = false;
-        elements.searchInput.value = "";
+        elements.searchInput.value = state.category || "";
         elements.routeStatus.textContent = "";
         updateDirectionActions();
         updateMarkers();
-        (elements.searchView.hidden ? elements.categoryInput : elements.searchInput).focus();
+        elements.searchInput.focus();
     }
 
     function closeDirections() {
@@ -1281,8 +1282,7 @@
         return result;
     }
 
-    // car: driving; bus, metro, train: public transport (on foot to and from it, and ferries); with both,
-    // whichever is faster; neither: walking
+    // Compare driving and enabled transit services. With neither, route on foot.
     async function requestRoute() {
         if (!state.geoReady || state.waypoints.length < 2 || state.waypoints.some(place => !place)) {
             elements.routeStatus.textContent = "";
@@ -1290,17 +1290,17 @@
         }
         const id = ++state.request;
         elements.routeStatus.textContent = "Calculating…";
-        const {car, bus, metro, train} = state.preferences;
+        const {car, bus, train, ferry} = state.preferences;
         state.pendingRoutePlaces = state.waypoints.slice();
         const points = state.waypoints.map(place => place.point);
         const departure = Date.now();
         const request = {origin: points[0], destination: points.at(-1), intermediates: points.slice(1, -1),
-            departureTime: timetableTime(departure)};
-        const allowed = [...(bus ? ["BUS"] : []), ...(metro ? ["SUBWAY"] : []), ...(train ? ["TRAIN"] : []), "FERRY"];
+            departureTime: timetableTime(departure), routeModifiers: {avoidFerries: !ferry}};
+        const allowed = [...(bus ? ["BUS"] : []), ...(train ? ["RAIL"] : []), ...(ferry ? ["FERRY"] : [])];
         const requests = [];
         const ask = body => computeRoutes(body).then(route => ({...route, travelMode: body.travelMode}));
         if (car) requests.push(ask({...request, travelMode: "DRIVE"}));
-        if (allowed.length > 1) {
+        if (allowed.length) {
             requests.push(ask({...request, travelMode: "TRANSIT", transitPreferences: {allowedTravelModes: allowed}}));
         }
         if (!requests.length) requests.push(ask({...request, travelMode: "WALK"}));
@@ -1639,8 +1639,8 @@
             row.hidden = row.dataset.shortcutMap !== state.preferences.view;
         });
         elements.preferences.hidden = !state.preferencesOpen;
-        elements.preferencesButton.textContent = state.preferencesOpen ? "←" : "☰";
-        elements.preferencesButton.classList.toggle("settings-open", state.preferencesOpen);
+        setButtonIcon(elements.preferencesButton, state.preferencesOpen ? "Close" : "Settings");
+        elements.preferencesButton.setAttribute("aria-label", state.preferencesOpen ? "Close settings" : "Settings");
         elements.directions.hidden = state.preferencesOpen || !state.routing;
         elements.selectionCard.hidden = state.preferencesOpen || !state.selected || state.routing;
         updateCategorySelection();
@@ -1670,7 +1670,7 @@
             state.map.set({showBuildings: value === "on"});
         }
         renderPreferences();
-        if (name === "car" || name === "bus" || name === "metro" || name === "train") {
+        if (name === "car" || name === "bus" || name === "train" || name === "ferry") {
             invalidateRoute();
             if (state.routing) requestRoute();
             return;
@@ -1710,21 +1710,7 @@
             clearInterval(panelClock);
             clearHoverInfo();
         });
-        bindSuggestions(elements.categoryInput, elements.categoryResults);
         bindSuggestions(elements.searchInput, elements.searchResults);
-        elements.categoryInput.addEventListener("input", function() {
-            elements.categoryCount.hidden = true;
-            renderCategorySearch();
-        });
-        elements.categoryInput.addEventListener("focus", renderCategorySearch);
-        elements.categoryInput.addEventListener("blur", function() {
-            elements.categoryInput.value = state.category || "";
-            elements.categoryCount.hidden = false;
-        });
-        elements.categoryClearButton.addEventListener("click", function() {
-            clearCategory();
-            elements.searchInput.focus();
-        });
         elements.searchInput.addEventListener("input", renderMainSearch);
         elements.searchClearButton.addEventListener("click", clearPlaceAndFocus);
         window.addEventListener("resize", fitPhotoViewer);
@@ -1811,7 +1797,7 @@
                     state.preferencesOpen = false;
                     renderPreferences();
                 }
-                (elements.searchView.hidden ? elements.categoryInput : elements.searchInput).focus();
+                elements.searchInput.focus();
             } else if (key === "d" && state.selected && !state.routing) {
                 event.preventDefault();
                 beginDirections(null);
@@ -1836,10 +1822,8 @@
                     if (!Number.isFinite(state.preferences[key])) state.preferences[key] = value;
                 }
                 if (state.preferences.z < 0 || state.preferences.z > 9) state.preferences.z = DEFAULT_VIEW.z;
-                if (!Object.hasOwn(saved, "metro") && saved.train === true) {
-                    state.preferences.metro = true;
-                    savePreferences();
-                }
+                state.preferences.train = saved.train === true || saved.metro === true;
+                delete state.preferences.metro;
             } catch (_error) {}
             if (!["wireframes", "buildings", "_all_buildings"].includes(state.preferences.buildings)) {
                 state.preferences.buildings = "wireframes";

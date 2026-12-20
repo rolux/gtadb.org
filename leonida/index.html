@@ -14,7 +14,7 @@
     <link rel="icon" href="https://gtadb.org/images/iconLeonida.png">
     <link rel="stylesheet" href="maps/maps.css?v=4">
     <link rel="stylesheet" href="maps/maps3d.css">
-    <link rel="stylesheet" href="index.css?v=85">
+    <link rel="stylesheet" href="index.css?v=88">
 </head>
 <body>
     <svg id="routeOverlay" aria-hidden="true">
@@ -30,27 +30,19 @@
         <header id="panelHeader" inert>
             <a class="brand-icon" href="https://gtadb.org" aria-label="GTADB.org"><img src="https://gtadb.org/index.png" alt=""></a>
             <h1>leonida.gtadb.org</h1>
-            <button id="preferencesButton" class="quiet icon-button raised-symbol" type="button" aria-label="Settings" title=",">☰</button>
+            <button id="preferencesButton" class="quiet icon-button" data-icon="Settings" type="button" aria-label="Settings" title=","></button>
         </header>
 
         <div id="panelContent" class="panel-content" inert>
-        <div id="categorySearch" class="search category-search" hidden>
-            <label class="sr-only" for="categoryInput">Find a category</label>
-            <div class="search-input-row">
-                <div class="category-query">
-                    <input id="categoryInput" type="search" placeholder="Category" autocomplete="off">
-                    <span id="categoryCount" class="category-count"></span>
-                </div>
-                <button id="categoryClearButton" class="quiet symbol-button raised-symbol" type="button" aria-label="Remove category" title="Remove category">×</button>
-            </div>
-            <div id="categoryResults" class="search-results" hidden></div>
-        </div>
         <div id="searchView" class="search">
             <div id="notice" role="status">LOADING GEODATA</div>
             <label class="sr-only" for="searchInput">Search landmarks and sections</label>
             <div class="search-input-row">
-                <input id="searchInput" type="search" placeholder="Find" autocomplete="off">
-                <button id="searchClearButton" class="quiet symbol-button raised-symbol" type="button" aria-label="Clear selection" title="ESC" hidden>×</button>
+                <div class="search-query">
+                    <input id="searchInput" type="search" placeholder="Find" autocomplete="off">
+                    <span id="categoryCount" class="category-count" hidden></span>
+                </div>
+                <button id="searchClearButton" class="quiet icon-button" data-icon="Close" type="button" aria-label="Clear selection" title="ESC" hidden></button>
             </div>
             <div id="searchResults" class="search-results" hidden></div>
         </div>
@@ -69,19 +61,19 @@
         <section id="directions" hidden>
             <div class="section-heading">
                 <h2>Directions</h2>
-                <button id="clearButton" class="quiet symbol-button raised-symbol" type="button" aria-label="Back to selected place" title="ESC">←</button>
+                <button id="clearButton" class="quiet icon-button" data-icon="Close" type="button" aria-label="Back to selected place" title="ESC"></button>
             </div>
             <div id="routeImages" class="route-images" hidden></div>
             <div id="waypointFields" class="waypoint-fields"></div>
             <div class="direction-actions">
                 <div class="transport-modes" role="group" aria-label="Transport modes">
-                    <button class="quiet" type="button" data-preference="car">Car</button>
-                    <button class="quiet" type="button" data-preference="bus">Bus</button>
-                    <button class="quiet" type="button" data-preference="metro">Metro</button>
-                    <button class="quiet" type="button" data-preference="train">Train</button>
+                    <button class="quiet icon-button" type="button" data-preference="car" data-icon="Car" aria-label="Car" title="Car"></button>
+                    <button class="quiet icon-button" type="button" data-preference="bus" data-icon="Bus" aria-label="Bus" title="Bus"></button>
+                    <button class="quiet icon-button" type="button" data-preference="train" data-icon="Train" aria-label="Train and metro" title="Train &amp; Metro"></button>
+                    <button class="quiet icon-button" type="button" data-preference="ferry" data-icon="Ferry" aria-label="Ferry" title="Ferry"></button>
                 </div>
                 <button id="addStopButton" type="button" hidden>Add stop</button>
-                <button id="reverseButton" class="quiet symbol-button" type="button" aria-label="Reverse" title="R" disabled><span aria-hidden="true">↕</span></button>
+                <button id="reverseButton" class="quiet icon-button" data-icon="Reverse" type="button" aria-label="Reverse" title="R" disabled></button>
             </div>
             <div class="itinerary-scroll">
                 <div id="itinerary" class="itinerary"></div>
@@ -143,9 +135,9 @@
                 <p id="photoAddress" class="selection-address" hidden></p>
             </div>
             <div class="photo-controls">
-                <button id="previousPhotoButton" class="quiet icon-button" type="button" aria-label="Previous photo" hidden>←</button>
-                <button id="nextPhotoButton" class="quiet icon-button" type="button" aria-label="Next photo" hidden>→</button>
-                <button id="closePhotoButton" class="quiet icon-button raised-symbol" type="button" aria-label="Close photo">×</button>
+                <button id="previousPhotoButton" class="quiet icon-button" data-icon="Previous" type="button" aria-label="Previous photo" hidden></button>
+                <button id="nextPhotoButton" class="quiet icon-button" data-icon="Next" type="button" aria-label="Next photo" hidden></button>
+                <button id="closePhotoButton" class="quiet icon-button" data-icon="Close" type="button" aria-label="Close photo"></button>
             </div>
         </header>
         <div class="expanded-photo-frame">
@@ -160,6 +152,6 @@
     <script src="maps/maps2d.js?v=1"></script>
     <script src="maps/maps.js?v=15"></script>
     <script src="maps/maps3d.js?v=32"></script>
-    <script src="index.js?v=125"></script>
+    <script src="index.js?v=128"></script>
 </body>
 </html>

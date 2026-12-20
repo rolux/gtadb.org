@@ -9,11 +9,13 @@
     --border: #d9d9de;
     --ink: #19191d;
     --muted: #6d6d76;
-    --panel-width: 400px;
+    --panel-width: 360px;
     --panel-margin: 16px;
     --panel-padding: 16px;
-    --panel-radius: 18px;
-    --control-radius: 13px;
+    --panel-radius: var(--control-radius);
+    --control-radius: 8px;
+    --control-size: 32px;
+    --button-icon-size: 24px;
     font-family: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -164,8 +166,8 @@ button { cursor: pointer; -webkit-user-select: none; user-select: none; }
 }
 header {
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) 40px;
-    grid-auto-rows: 40px;
+    grid-template-columns: var(--control-size) minmax(0, 1fr) var(--control-size);
+    grid-auto-rows: var(--control-size);
     align-items: center;
     gap: 8px;
     flex: none;
@@ -175,13 +177,13 @@ header {
 }
 .brand-icon {
     display: grid;
-    width: 40px;
-    height: 40px;
+    width: var(--control-size);
+    height: var(--control-size);
     place-items: center;
     border-radius: var(--control-radius);
     overflow: hidden;
 }
-.brand-icon img { display: block; width: 40px; height: 40px; border-radius: var(--control-radius); object-fit: cover; }
+.brand-icon img { display: block; width: var(--control-size); height: var(--control-size); border-radius: var(--control-radius); object-fit: cover; }
 .panel-content { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 4px var(--panel-padding) 1px; }
 h1, h2, p { margin-top: 0; }
 h1 {
@@ -209,7 +211,7 @@ h2 { margin-bottom: 8px; font-size: 18px; }
 #notice {
     position: absolute;
     inset: 0 0 auto;
-    height: 40px;
+    height: var(--control-size);
     display: grid;
     place-items: center;
     font-size: 12px;
@@ -217,9 +219,8 @@ h2 { margin-bottom: 8px; font-size: 18px; }
 }
 #notice[hidden] { display: none; }
 #searchView:has(> #notice:not([hidden])) .search-input-row { visibility: hidden; }
-.category-query { position: relative; min-width: 0; }
-#categoryInput { font-weight: 700; padding-right: 112px; }
-#categoryInput::placeholder { font-weight: 400; }
+.search-query { position: relative; min-width: 0; }
+.search-query:has(> .category-count:not([hidden])) > input { padding-right: 112px; }
 input[type="search"]::-webkit-search-cancel-button { display: none; }
 .category-count {
     position: absolute;
@@ -233,13 +234,13 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 
 .search-input-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .search-input-row:has(> button:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) 40px;
+    grid-template-columns: minmax(0, 1fr) var(--control-size);
     gap: 8px;
 }
 input[type="search"] {
     width: 100%;
-    min-height: 40px;
-    padding: 0 14px;
+    min-height: var(--control-size);
+    padding: 0 14px 0 8px;
     border: 1px solid var(--border);
     border-radius: var(--control-radius);
     outline: none;
@@ -257,16 +258,12 @@ input[type="search"]:focus { border-color: #a0a0a8; }
 .search:has(> .search-results:not([hidden])) input { border-radius: var(--control-radius) var(--control-radius) 0 0; }
 .search:has(> .search-results:not([hidden])) .search-input-row > button:not([hidden]) {
     position: absolute;
-    top: 3px;
-    right: 4px;
-    min-height: 34px;
-    height: 34px;
+    top: 0;
+    right: 2px;
     border: 0;
     background: transparent;
 }
 .search:has(> .search-results:not([hidden])) .search-input-row:has(> button:not([hidden])) input { padding-right: 42px; }
-.category-search:has(> .search-results:not([hidden])) #categoryInput { padding-right: 140px; }
-.category-search:has(> .search-results:not([hidden])) .category-count { right: 48px; }
 .search-results {
     position: absolute;
     z-index: 2;
@@ -295,14 +292,14 @@ input[type="search"]:focus { border-color: #a0a0a8; }
 
 .card, #directions, #preferences { margin-top: 0; padding-top: 0; }
 #directions:not([hidden]) { display: block; }
-.section-heading { height: 40px; }
+.section-heading { height: var(--control-size); }
 .section-heading h2 {
     margin: 0;
     padding-left: 4px;
     line-height: 1;
 }
 .primary, .quiet {
-    min-height: 40px;
+    min-height: var(--control-size);
     padding: 0 13px;
     border-radius: var(--control-radius);
     font-weight: 650;
@@ -338,7 +335,7 @@ input[type="search"]:focus { border-color: #a0a0a8; }
         left: 8px;
         bottom: 8px;
         padding: 6px 8px;
-        border-radius: 5px;
+        border-radius: var(--control-radius);
         background: rgba(0, 0, 0, .65);
         color: white;
         font-size: 14px;
@@ -350,23 +347,22 @@ input[type="search"]:focus { border-color: #a0a0a8; }
 .selection-image[hidden] { display: none; }
 .selection-address { margin: 0 0 8px; padding-inline: 4px; color: var(--muted); font-size: 14px; line-height: 1.4; }
 .direction-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-.direction-actions button { min-height: 40px; padding-inline: 13px; font-size: inherit; }
+.direction-actions button { min-height: var(--control-size); }
 .direction-actions button:disabled { cursor: default; opacity: .45; }
 .transport-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-end: auto; }
 .waypoint-fields { display: grid; gap: 8px; margin-top: 8px; }
 .waypoint-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; align-items: center; }
 .waypoint-field:has(> .waypoint-control:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) 40px;
+    grid-template-columns: minmax(0, 1fr) var(--control-size);
     gap: 8px;
 }
 .waypoint-field:has(> .waypoint-control:not([hidden]) ~ .waypoint-control:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) 40px 40px;
+    grid-template-columns: minmax(0, 1fr) var(--control-size) var(--control-size);
 }
 .waypoint-input { position: relative; min-width: 0; }
-.waypoint-field input[type="search"] { padding-left: 14px; }
 .waypoint-control {
-    width: 40px;
-    min-height: 40px;
+    width: var(--control-size);
+    min-height: var(--control-size);
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--control-radius);
@@ -375,16 +371,23 @@ input[type="search"]:focus { border-color: #a0a0a8; }
     font-size: 20px;
     font-weight: 700;
 }
-.symbol-button { min-width: 40px; padding: 0 10px; font-size: 20px !important; font-weight: 700; }
-.icon-button { min-width: 40px; min-height: 40px; padding: 0; font-size: 20px; font-weight: 700; }
-.raised-symbol { padding-bottom: 3px; line-height: 1; }
-#reverseButton span { position: relative; top: 2px; }
-#preferencesButton { padding-bottom: 5px; }
-#preferencesButton.settings-open, #searchClearButton.back-symbol {
-    padding-inline: 0 2px;
-    padding-bottom: 3px;
+.icon-button {
+    display: inline-grid;
+    place-items: center;
+    width: var(--control-size);
+    height: var(--control-size);
+    padding: 0;
+    font-size: 20px;
+    font-weight: 700;
 }
-.waypoint-control { padding-bottom: 3px; line-height: 1; }
+.icon-button[hidden] { display: none; }
+.icon-button img {
+    display: block;
+    width: var(--button-icon-size);
+    height: var(--button-icon-size);
+    pointer-events: none;
+}
+.transport-modes .selected img { filter: brightness(0) invert(1); }
 .route-images {
     display: grid;
     grid-template-columns: repeat(var(--photos), minmax(0, 1fr));
@@ -536,7 +539,7 @@ footer {
     background: rgba(0, 0, 0, .04);
 }
 .segmented button {
-    min-height: 40px;
+    min-height: var(--control-size);
     color: var(--ink);
     font-weight: 650;
     cursor: pointer !important;
@@ -573,14 +576,12 @@ footer {
 .marker.selected { background-color: var(--selected) !important; }
 
 @media (max-width: 700px) {
-    :root { --panel-radius: 20px; }
     #photoViewer {
         --panel-margin: 8px;
         padding-top: 22px;
     }
     #photoViewer header { margin-inline: 8px; padding-bottom: 8px; }
     .photo-controls { gap: 4px; }
-    .photo-controls button:not(#closePhotoButton) { min-width: 28px; }
     #panel {
         display: block;
         inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
@@ -602,7 +603,7 @@ footer {
     }
     h1 { font-size: 15px; }
     header .eyebrow { display: none; }
-    button, input[type="search"] { min-height: 40px; }
+    button, input[type="search"] { min-height: var(--control-size); }
 }
 
 @media (prefers-reduced-motion: reduce) {
