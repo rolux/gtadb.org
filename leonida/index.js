@@ -178,8 +178,7 @@
     function updatePhotoTitles() {
         const image = photoOpener.querySelector("img");
         const address = photoOpener.dataset.address;
-        const model = photoOpener.photoModel;
-        const swapped = photoMode === "real" && model?.game && model?.real && address;
+        const swapped = photoMode === "real" && address;
         const title = swapped ? address : image.alt;
         const subtitle = swapped ? image.alt : address;
         elements.photoName.textContent = elements.photoName.title = title;
