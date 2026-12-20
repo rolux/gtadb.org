@@ -105,8 +105,8 @@
         3643.0
       ],
       "kind": "municipality",
-      "boxArea": 1605012.8,
-      "minZoom": 3.173
+      "boxArea": 9261096.1,
+      "minZoom": 1.046
     },
     {
       "name": "Vice City",
@@ -977,6 +977,16 @@
       "kind": "area",
       "boxArea": 10183033.4,
       "minZoom": 0.931
+    },
+    {
+      "name": "Bonanza",
+      "point": [
+        -4108.2,
+        8429.4
+      ],
+      "kind": "area",
+      "boxArea": 1255295.9,
+      "minZoom": 3.471
     },
     {
       "name": "Bobcat Key",
@@ -2136,7 +2146,8 @@
       ],
       "kind": "property",
       "boxArea": 340483.3,
-      "minZoom": 5.055
+      "minZoom": 5.055,
+      "color": "#80ff80"
     },
     {
       "name": "Morale's Mini Mall",

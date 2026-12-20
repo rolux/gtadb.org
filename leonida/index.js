@@ -355,7 +355,7 @@
                 if (placed.some(other => labelBoxesOverlap(box, other))) continue;
                 placed.push(box);
                 context.globalAlpha = placeLabelOpacity(label.minZoom, view.z);
-                context.fillStyle = style.color || "white";
+                context.fillStyle = label.color || style.color || "white";
                 context.strokeText(text, x, y);
                 context.fillText(text, x, y);
             }
@@ -376,7 +376,7 @@
             widths.clear();
             schedule();
         });
-        fetch("data/place-labels.json?v=2").then(function(response) {
+        fetch("data/place-labels.json?v=3").then(function(response) {
             if (!response.ok) throw new Error("Could not load place labels");
             return response.json();
         }).then(function(data) {
