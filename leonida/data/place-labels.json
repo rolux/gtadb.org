@@ -979,16 +979,6 @@
       "minZoom": 0.931
     },
     {
-      "name": "Bonanza",
-      "point": [
-        -4108.2,
-        8429.4
-      ],
-      "kind": "area",
-      "boxArea": 1255295.9,
-      "minZoom": 3.471
-    },
-    {
       "name": "Bobcat Key",
       "point": [
         -6382.7,
@@ -1107,6 +1097,16 @@
       "kind": "neighborhood",
       "boxArea": 168745.4,
       "minZoom": 5.907
+    },
+    {
+      "name": "Tisha-Wocka",
+      "point": [
+        -2802.1,
+        964.8
+      ],
+      "kind": "neighborhood",
+      "boxArea": 775154.8,
+      "minZoom": 4.056
     },
     {
       "name": "Salton Memorial Island",
