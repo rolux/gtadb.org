@@ -1989,6 +1989,16 @@
       "minZoom": 4.85
     },
     {
+      "name": "Swampy Sal's",
+      "point": [
+        -3186.3,
+        1396.4
+      ],
+      "kind": "property",
+      "boxArea": 425610.3,
+      "minZoom": 4.784
+    },
+    {
       "name": "Sundown Private Airfield",
       "point": [
         -852.3,
@@ -2438,6 +2448,16 @@
       "kind": "property",
       "boxArea": 121423.4,
       "minZoom": 6
+    },
+    {
+      "name": "Camp Moonflower",
+      "point": [
+        -4266.8,
+        1899.3
+      ],
+      "kind": "property",
+      "boxArea": 206815.0,
+      "minZoom": 5.66
     },
     {
       "name": "Bounty Plaza Mall",
