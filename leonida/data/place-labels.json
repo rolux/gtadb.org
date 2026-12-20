@@ -1192,7 +1192,7 @@
       "name": "Switchback Point",
       "point": [
         -2646.2,
-        6210.4
+        6182.6
       ],
       "kind": "natural",
       "boxArea": 213441.4,
@@ -1859,6 +1859,16 @@
       "minZoom": 6
     },
     {
+      "name": "Woodland Cabins",
+      "point": [
+        -3622.1,
+        6952.6
+      ],
+      "kind": "property",
+      "boxArea": 370333.7,
+      "minZoom": 4.953
+    },
+    {
       "name": "Willard Center",
       "point": [
         1470.6,
@@ -1989,6 +1999,16 @@
       "minZoom": 4.85
     },
     {
+      "name": "Switchback Point Off-Road Resort",
+      "point": [
+        -2646.2,
+        6210.4
+      ],
+      "kind": "property",
+      "boxArea": 213441.4,
+      "minZoom": 5.621
+    },
+    {
       "name": "Swampy Sal's",
       "point": [
         -3186.3,
@@ -2107,6 +2127,16 @@
       "kind": "property",
       "boxArea": 4754.0,
       "minZoom": 6
+    },
+    {
+      "name": "Paradise Wines Vineyards",
+      "point": [
+        -2978.3,
+        5587.7
+      ],
+      "kind": "property",
+      "boxArea": 515962.2,
+      "minZoom": 4.55
     },
     {
       "name": "Paradise RV Park",
@@ -2358,6 +2388,16 @@
       "kind": "property",
       "boxArea": 259086.8,
       "minZoom": 5.386
+    },
+    {
+      "name": "Emerald Springs Ranch",
+      "point": [
+        -3688.5,
+        2464.3
+      ],
+      "kind": "property",
+      "boxArea": 272883.0,
+      "minZoom": 5.323
     },
     {
       "name": "Elwood Lewis Village",
