@@ -1192,7 +1192,7 @@
       "name": "Switchback Point",
       "point": [
         -2646.2,
-        6182.6
+        6210.4
       ],
       "kind": "natural",
       "boxArea": 213441.4,
@@ -1999,16 +1999,6 @@
       "minZoom": 4.85
     },
     {
-      "name": "Switchback Point Off-Road Resort",
-      "point": [
-        -2646.2,
-        6210.4
-      ],
-      "kind": "property",
-      "boxArea": 213441.4,
-      "minZoom": 5.621
-    },
-    {
       "name": "Swampy Sal's",
       "point": [
         -3186.3,
@@ -2117,6 +2107,16 @@
       "kind": "property",
       "boxArea": 4008.5,
       "minZoom": 6
+    },
+    {
+      "name": "Port Leonida",
+      "point": [
+        -7778.0,
+        4621.8
+      ],
+      "kind": "property",
+      "boxArea": 326998.2,
+      "minZoom": 5.104
     },
     {
       "name": "Pegassi Residences",
@@ -2408,6 +2408,16 @@
       "kind": "property",
       "boxArea": 40919.5,
       "minZoom": 6
+    },
+    {
+      "name": "Draper Refinery",
+      "point": [
+        -7477.8,
+        5352.7
+      ],
+      "kind": "property",
+      "boxArea": 595411.8,
+      "minZoom": 4.376
     },
     {
       "name": "Delfin Mall",

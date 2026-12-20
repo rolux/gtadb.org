@@ -436,10 +436,11 @@
         const places = new Set(state.markerPlaces.map(record => record.place.id));
         const iconLandmarks = state.categoryMarkers.concat(state.placeMarkers).map(function(marker) {
             const selected = places.has(marker.place.id);
+            const iconMode = selected && RECOLOR.has(marker.symbol) ? 2 : Number(selected || marker.originalColors);
             return {
                 id: marker.place.id, igCoordinates: marker.point, icon: marker.icon,
                 color: selected ? MARKER_COLOR : marker.enterable ? ENTERABLE_COLOR : OTHER_CATEGORY_COLOR,
-                selected, iconMode: selected ? (RECOLOR.has(marker.symbol) ? 2 : 1) : 0,
+                selected, iconMode,
             };
         });
         state.map.set({
@@ -659,6 +660,8 @@
         button.title = displayPlace(place);
         button.setAttribute("aria-label", displayPlace(place));
         const image = document.createElement("img");
+        const originalColors = definition.icon === "construction";
+        if (originalColors) image.dataset.originalColors = "";
         image.src = ICONS + definition.icon + ".png";
         image.alt = "";
         image.draggable = false;
@@ -670,7 +673,7 @@
         });
         elements.categoryMarkers.appendChild(button);
         return {element: button, point: place.point, place, icon: image.src,
-            symbol: definition.icon, enterable: definition.enterable};
+            symbol: definition.icon, enterable: definition.enterable, originalColors};
     }
 
     function iconDefinitionFor(place) {

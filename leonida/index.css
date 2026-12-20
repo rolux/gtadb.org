@@ -75,7 +75,7 @@ button { cursor: pointer; -webkit-user-select: none; user-select: none; }
 }
 .category-marker[data-enterable="true"] { background: var(--category-enterable); }
 .category-marker img { display: block; width: 20px; height: 20px; pointer-events: none; }
-.category-marker:not(.selected) img { filter: brightness(0); }
+.category-marker:not(.selected) img:not([data-original-colors]) { filter: brightness(0); }
 .category-marker.selected { background: var(--accent); border-color: white; z-index: 1; }
 #selectedPlaceMarkers { z-index: 8; }
 .category-marker.selected[data-recolor="true"] img { filter: brightness(0) invert(1); }
@@ -104,7 +104,8 @@ button { cursor: pointer; -webkit-user-select: none; user-select: none; }
     border-radius: 4px;
     background: var(--category-other);
 }
-.category-place-icon img { width: 20px; height: 20px; filter: brightness(0); }
+.category-place-icon img { width: 20px; height: 20px; }
+.category-place-icon img:not([data-original-colors]) { filter: brightness(0); }
 .category-place-icon[data-enterable="true"] { background: var(--category-enterable); }
 #categoryPlaces[hidden] { display: none; }
 .category-marker[hidden], #categoryMarkers[hidden], #selectedPlaceMarkers[hidden] { display: none; }
