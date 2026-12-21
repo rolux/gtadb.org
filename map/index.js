@@ -988,8 +988,8 @@ gtadb.Map = function() {
             <tr><td>&nbsp;</td><td>&nbsp;</td></tr>
             <tr><td>A</td><td>Add landmark</td></tr>
             <tr><td>E</td><td>Edit landmark</td></tr>
-            <tr><td>⇧ C</td><td>Copy selected landmark’s addresses and tags</td></tr>
-            <tr><td>⇧ V</td><td>Paste addresses and tags onto the selected landmark</td></tr>
+            <tr><td>⇧ C</td><td>Copy addresses and tags</td></tr>
+            <tr><td>⇧ V</td><td>Paste addresses and tags</td></tr>
             <tr><td>DEL</td><td>Remove Landmark</td></tr>
             </table>`
 
