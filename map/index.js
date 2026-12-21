@@ -193,6 +193,7 @@ gtadb.Map = function() {
             "igLatLngUnconfirmed": "IG latlng unconfirmed",
             "igLatLngUnknown": "IG latlng unknown",
             "igWithNewPhoto": "with new IG photo",
+            "igWithoutNewPhoto": "without new IG photo",
             "igWithPhoto": "with IG photo",
             "igWithoutPhoto": "without IG photo",
             "igClassified": "IG classified",
@@ -1916,6 +1917,7 @@ gtadb.Map = function() {
         self.setUserSettings()
         self.currentLandmarks = self.landmarks.filter(function(landmark) {
             let found = self.find[0] == "!" ? !landmark.findString.includes(self.find.substr(1)) : landmark.findString.includes(self.find)
+            const hasNewIgPhoto = landmark.igPhotoSize?.[0] == 3840 && landmark.igPhotoSize[1] == 2160 && landmark.edited[1] >= 1795046400
             return found && (
                 self.filter == "all" ||
                 self.filter == "igNameConfirmed" && landmark.igAddress && landmark.igAddress[0] != "?" && !landmark.igAddress.includes("?,") && landmark.igAddress[0] != '"' ||
@@ -1926,7 +1928,8 @@ gtadb.Map = function() {
                 self.filter == "igLatLngConfirmed" && landmark.igAddress.slice(-1) != "?" && landmark.igCoordinates !== null ||
                 self.filter == "igLatLngUnconfirmed" && landmark.igAddress.slice(-1) == "?" ||
                 self.filter == "igLatLngUnknown" && landmark.igCoordinates === null ||
-                self.filter == "igWithNewPhoto" && landmark.igPhotoSize && landmark.igPhotoSize[0] == 3840 && landmark.igPhotoSize[1] == 2160 && landmark.edited[1] >= 1795046400 ||
+                self.filter == "igWithNewPhoto" && hasNewIgPhoto ||
+                self.filter == "igWithoutNewPhoto" && !hasNewIgPhoto ||
                 self.filter == "igWithPhoto" && landmark.igPhotoRatio ||
                 self.filter == "igWithoutPhoto" && !landmark.igPhotoRatio ||
                 self.filter == "igClassified" && landmark.tags.some(function(tag) { return self.landmarkTypes.includes(tag)}) ||
