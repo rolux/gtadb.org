@@ -164,6 +164,9 @@ gtadb.Map = function() {
         landmarksIndexById: {},
         currentLandmarks: [],
         currentLandmarksIndexById: {},
+        clipboard: null,
+        landmarkEditQueue: Promise.resolve(),
+        pendingMetadataPaste: null,
         gameOptions: {
             4: "GTA IV",
             5: "GTA V",
@@ -972,6 +975,8 @@ gtadb.Map = function() {
             <tr><td>&nbsp;</td><td>&nbsp;</td></tr>
             <tr><td>A</td><td>Add landmark</td></tr>
             <tr><td>E</td><td>Edit landmark</td></tr>
+            <tr><td>⇧ C</td><td>Copy selected landmark’s addresses and tags</td></tr>
+            <tr><td>⇧ V</td><td>Paste addresses and tags onto the selected landmark</td></tr>
             <tr><td>DEL</td><td>Remove Landmark</td></tr>
             </table>`
 
@@ -1486,34 +1491,110 @@ gtadb.Map = function() {
         })
     }
 
+    self.enqueueLandmarkEdit = function(edit) {
+        const operation = self.landmarkEditQueue.then(edit)
+        self.landmarkEditQueue = operation.catch(function() {})
+        return operation
+    }
+
+    self.updateLandmark = function(game, id, data, pan = false) {
+        if (game !== self.v || !self.landmarksById[id]) {
+            return
+        }
+        const landmark = self.parseLandmark(id, data)
+        let index = self.landmarksIndexById[id]
+        if (index !== void 0) {
+            self.landmarks[index] = landmark
+        }
+        self.landmarksById[id] = landmark
+        index = self.currentLandmarksIndexById[id]
+        if (index !== void 0) {
+            self.currentLandmarks[index] = landmark
+        }
+        self.maps.set({
+            landmarks: self.landmarks,
+            currentLandmarks: self.currentLandmarks,
+            selected: self.l,
+        })
+        self.renderList()
+        self.renderStatus()
+        self.renderItem()
+        if (pan && self.mapMode == "googlemaps") {
+            self.panGooglemaps(id)
+        }
+    }
+
     self.editLandmark = function(id, key, value) {
-        self.api.editLandmark(self.v, id, key, value).then(function(ret) {
-            if (ret.status == "ok") {
-                let landmark = self.parseLandmark(id, ret.data)
-                let index = self.landmarksIndexById[id]
-                if (index !== void 0) {
-                    self.landmarks[index] = landmark
-                }
-                self.landmarksById[id] = landmark
-                index = self.currentLandmarksIndexById[id]
-                if (index !== void 0) {
-                    self.currentLandmarks[index] = landmark
-                }
-                self.maps.set({
-                    landmarks: self.landmarks,
-                    currentLandmarks: self.currentLandmarks,
-                    selected: self.l,
-                })
-                self.renderList()
-                self.renderStatus()
-                self.renderItem()
-                if (self.mapMode == "googlemaps") {
-                    self.panGooglemaps(id)
-                }
+        const game = self.v
+        const session = self.sessionId
+        return self.enqueueLandmarkEdit(async function() {
+            if (self.sessionId !== session) {
+                return
+            }
+            const ret = await self.api.editLandmark(game, id, key, value)
+            const paste = self.pendingMetadataPaste
+            if (paste && paste.game === game && paste.id === id) {
+                // A save already in flight must not replace the paste preview.
+                paste.savedData = ret.data
             } else {
-                console.log(ret)
+                self.updateLandmark(game, id, ret.data, true)
+            }
+        }).catch(console.error)
+    }
+
+    self.copyLandmarkMetadata = function(landmark) {
+        self.clipboard = {
+            id: landmark.id,
+            igAddress: landmark.data[0],
+            rlAddress: landmark.data[3],
+            tags: landmark.tags.slice(),
+        }
+    }
+
+    self.pasteLandmarkMetadata = function(landmark) {
+        const copied = self.clipboard
+        if (!copied || self.pendingMetadataPaste) {
+            return
+        }
+        const session = self.sessionId
+        const {id} = landmark
+        const game = self.v
+        const paste = {game, id, savedData: landmark.data}
+        const fields = [
+            [0, "ig_address", copied.igAddress],
+            [3, "rl_address", copied.rlAddress],
+            [6, "tags", copied.tags],
+        ]
+        function changed(data, index, value) {
+            const saved = data[index]
+            return index === 6
+                ? saved.length !== value.length || saved.some((tag, i) => tag !== value[i])
+                : saved !== value
+        }
+
+        const preview = paste.savedData.slice()
+        for (const [index, , value] of fields) {
+            preview[index] = value
+        }
+        self.pendingMetadataPaste = paste
+        const operation = self.enqueueLandmarkEdit(async function() {
+            try {
+                for (const [index, key, value] of fields) {
+                    if (self.sessionId !== session) {
+                        break
+                    }
+                    if (changed(paste.savedData, index, value)) {
+                        const ret = await self.api.editLandmark(game, id, key, value)
+                        paste.savedData = ret.data
+                    }
+                }
+            } finally {
+                self.pendingMetadataPaste = null
+                self.updateLandmark(game, id, paste.savedData)
             }
         })
+        self.updateLandmark(game, id, preview)
+        return operation.catch(console.error)
     }
 
     self.removeLandmark = function() {
@@ -1554,6 +1635,7 @@ gtadb.Map = function() {
     self.parseLandmark = function(id, item) {
         let landmark = {
             "id": id,
+            "data": item,
             "idSortString": self.getIdSortString(id),
             "igAddress": item[0],
             "igNameSortString": self.getAddressSortString(item[0], "name"),
@@ -2044,6 +2126,18 @@ gtadb.Map = function() {
             } else if (e.key == "e") {
                 if (self.sessionId && self.l) {
                     self.editing ? self.stopEditing() : self.startEditing()
+                }
+            } else if (e.shiftKey && (e.key == "C" || e.key == "V")) {
+                const landmark = self.landmarksById[self.l]
+                if (self.sessionId && landmark) {
+                    e.preventDefault()
+                    if (!e.repeat) {
+                        if (e.key == "C") {
+                            self.copyLandmarkMetadata(landmark)
+                        } else {
+                            self.pasteLandmarkMetadata(landmark)
+                        }
+                    }
                 }
             } else if (e.key == "Delete") {
                 if (self.sessionId && self.l) {
@@ -2767,6 +2861,7 @@ gtadb.Map = function() {
 
     self.onLogout = function() {
         document.body.classList.remove("auth")
+        self.clipboard = null
         self.sessionId = ""
         self.setUserSettings()
         self.updateSettingsPanel()
