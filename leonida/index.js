@@ -1339,15 +1339,18 @@
         try {
             // with the car too, public transport only when it rides something (not just a walk)
             const rides = route => route.legs.some(leg => leg.steps.some(step => step.transitDetails));
-            const routes = (await Promise.allSettled(requests))
-                .filter(outcome => outcome.status === "fulfilled").map(outcome => outcome.value)
+            const outcomes = await Promise.allSettled(requests);
+            const routes = outcomes.filter(outcome => outcome.status === "fulfilled").map(outcome => outcome.value)
                 .filter((route, index, all) => all.length === 1 || route.travelMode === "DRIVE" || rides(route));
             if (id !== state.request) return;
-            if (!routes.length) throw new Error("routes: no route");
+            if (!routes.length) throw outcomes.find(outcome => outcome.status === "rejected")?.reason ?? new Error("No route");
             routes.sort((a, b) => seconds(a.duration) - seconds(b.duration));
             showRoute({...itineraryFromRoute(routes[0]), departure});
-        } catch (_error) {
-            if (id === state.request) invalidateRoute();
+        } catch (error) {
+            if (id !== state.request) return;
+            invalidateRoute();
+            elements.routeStatus.textContent = "No route found for the selected travel modes.";
+            console.warn("Could not calculate route", error);
         }
     }
 
