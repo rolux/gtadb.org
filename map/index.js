@@ -990,7 +990,7 @@ gtadb.Map = function() {
             <tr><td>E</td><td>Edit landmark</td></tr>
             <tr><td>⇧ C</td><td>Copy addresses and tags</td></tr>
             <tr><td>⇧ V</td><td>Paste addresses and tags</td></tr>
-            <tr><td>DEL</td><td>Remove Landmark</td></tr>
+            <tr><td>DEL</td><td>Remove landmark</td></tr>
             </table>`
 
         self.editingGuidelinesElement = document.createElement("div")
