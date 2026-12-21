@@ -907,11 +907,15 @@ gtadb.Maps = function(options) {
         if (arguments.length === 0) {
            return self.initElevation()
         }
-        if (!self.elevation) {
+        const elevation = self.elevation[self.v]
+        if (elevation === undefined) {
+            self.initElevation()
             return false  // still loading
         }
+        if (elevation === null) {
+            return null
+        }
 
-        const elevation = self.elevation[self.v]
         const heightmapX = elevation.zero[0] + x * elevation.scaleXY
         const heightmapY = elevation.zero[1] - y * elevation.scaleXY
         if (
@@ -1135,13 +1139,13 @@ gtadb.Maps = function(options) {
         })
     }
 
-    self.elevationPromise = null
-    self.elevation = null
+    self.elevationPromises = {}
+    self.elevation = {}
 
-    self.initElevation = function() {
+    self.initElevation = function(v = self.v) {
 
-        if (self.elevationPromise) {
-            return self.elevationPromise
+        if (self.elevationPromises[v]) {
+            return self.elevationPromises[v]
         }
 
         const definitions = {
@@ -1171,36 +1175,26 @@ gtadb.Maps = function(options) {
             }
         }
 
-        self.elevationPromise = Promise.all(
-            Object.keys(definitions).map(function(v) {
-                const definition = definitions[v]
-                return fetch(`${_elevationRoot_}/${v}/elevation.bin`).then(
-                    function(response) {
-                        if (!response.ok) {
-                            throw new Error(`Could not load GTA ${v} elevation data`)
-                        }
-                        return response.arrayBuffer()
-                    }
-                ).then(function(buffer) {
-                    if (buffer.byteLength != definition.width * definition.height * 2) {
-                        throw new Error(`Unexpected GTA ${v} elevation data size`)
-                    }
-                    return [v, {
-                        ...definition,
-                        pixels: new Uint16Array(buffer)
-                    }]
-                })
-            })
-        ).then(function(results) {
-            self.elevation = {}
-            results.forEach(function(result) {
-                self.elevation[result[0]] = result[1]
-            })
+        const definition = definitions[v]
+        self.elevationPromises[v] = fetch(`${_elevationRoot_}/${v}/elevation.bin`, {
+            signal: AbortSignal.timeout(30000)
+        }).then(async function(response) {
+            if (!response.ok) {
+                throw new Error(`Could not load GTA ${v} elevation data (HTTP ${response.status})`)
+            }
+            const buffer = await response.arrayBuffer()
+            if (buffer.byteLength !== definition.width * definition.height * 2) {
+                throw new Error(`Unexpected GTA ${v} elevation data size`)
+            }
+            self.elevation[v] = {...definition, pixels: new Uint16Array(buffer)}
+        }).catch(function(error) {
+            self.elevation[v] = null
+            console.warn(error)
+        }).then(function() {
+            self.element.dispatchEvent(new CustomEvent("elevationchange", {detail: {v}}))
             return self.elevation
         })
-
-        return self.elevationPromise
-
+        return self.elevationPromises[v]
     }
 
     self.googlemapsPromise = null
@@ -1963,7 +1957,8 @@ gtadb.Maps = function(options) {
                 x: x,
                 y: y,
                 z: that.getElevation(x, y),
-                plusCode: that.getPlusCode(x, y)
+                plusCode: that.getPlusCode(x, y),
+                v: self.v
             }
         }))
     }
@@ -2009,6 +2004,7 @@ gtadb.Maps = function(options) {
     self.setGameVersion = function(gameVersion) {
         self.canvas.classList.remove(self.tileSet.replace(",", "-"))
         self.v = gameVersion
+        self.initElevation()
         const key = "gta" + self.v
         ;["x", "y", "z", "tileSet"].forEach(function(key) {
             self[key] = self["gta" + self.v][key]

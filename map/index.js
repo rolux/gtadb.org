@@ -421,8 +421,21 @@ gtadb.Map = function() {
         })
         self.maps.addEventListener("mapmousemove", function(e) {
             self.coordinates = [e.detail.x, e.detail.y, e.detail.z]
+            self.coordinatesVersion = e.detail.v
             self.plusCode = e.detail.plusCode
             self.updateCoordinatesElement()
+        })
+        self.maps.addEventListener("elevationchange", function(e) {
+            if (e.detail.v !== self.v) {
+                return
+            }
+            if (self.coordinatesVersion === self.v && self.coordinates?.[2] === false) {
+                self.coordinates[2] = self.maps.getElevation(self.coordinates[0], self.coordinates[1])
+                self.updateCoordinatesElement()
+            }
+            if (self.landmarksById[self.l]?.igCoordinates) {
+                self.renderItem()
+            }
         })
         self.maps.element.addEventListener("wheel", function() {
             if (self.focus != "dialog") {
@@ -2339,13 +2352,6 @@ gtadb.Map = function() {
                 ? [...coordinates, elevation]
                 : coordinates
             self.itemIgCoordinatesLink.innerText = self.formatCoordinates(values, 3)
-            if (elevation === false) {
-                self.maps.getElevation().then(function() {
-                    if (self.l == landmark.id) {
-                        self.renderItem()
-                    }
-                })
-            }
             if (landmark.igCoordinates) {
                 self.itemIgCoordinatesLink.classList.add("link")
                 self.itemIgCoordinatesLink.addEventListener("mousedown", function() {
@@ -2668,10 +2674,9 @@ gtadb.Map = function() {
         self.coordinatesElement.classList[
             self.coordinates[2] === false || self.coordinates[2] === null ? "add" : "remove"
         ]("light")
-        self.coordinatesElement.innerHTML =
-            self.coordinates[2] === false ? "loading elevation data"
-            : self.coordinates[2] === null ? ""  // "out of bounds"
-            : self.formatCoordinates(self.coordinates, 1) + " &nbsp; " + self.plusCode
+        const values = Number.isFinite(self.coordinates[2]) ? self.coordinates : self.coordinates.slice(0, 2)
+        self.coordinatesElement.innerHTML = self.formatCoordinates(values, 1) + " &nbsp; " + self.plusCode
+            + (self.coordinates[2] === false ? " &nbsp; loading elevation data" : "")
     }
 
     self.updateGameElement = function() {
