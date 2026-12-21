@@ -1,6 +1,7 @@
 :root {
     color-scheme: light;
-    --accent: #ff00ff;
+    --accent: #ff40ff;
+    --walk-swim-color: #ff80ff;
     --category-enterable: #80c0ff;
     --category-other: #ff8080;
     --accent-dark: #b000b0;
@@ -121,24 +122,22 @@ button { cursor: pointer; -webkit-user-select: none; user-select: none; }
 #routeOverlay[hidden] { display: none; }
 #routeSegments path {
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--segment-color, var(--accent));
     stroke-linecap: round;
     stroke-linejoin: round;
-    stroke-width: 6;
+    stroke-width: 6px;
     pointer-events: stroke;
     cursor: pointer;
 }
-#routeSegments path:hover { stroke-width: 8; }
-#routeSegments path.selected { stroke: var(--selected); stroke-width: 8; }
+#routeSegments path:is(:hover, .selected) { stroke-width: 8px; }
+#routeSegments path.selected { stroke: var(--selected); }
 #routeDots circle {
     fill: var(--accent);
     stroke: white;
     stroke-width: 1;
 }
-#routeDots circle.waypoint { pointer-events: all; cursor: pointer; stroke-width: 2; }
 #routeDots circle.selected { fill: var(--selected); }
-#routeDots circle.transit-stop { fill: white; stroke: var(--accent); stroke-width: 1; }
-#routeDots circle.transit-stop.selected { fill: white; stroke: var(--selected); }
+#routeDots circle.transit-stop { fill: var(--segment-color, var(--accent)); }
 
 #panel, #photoViewer {
     border: 1px solid rgba(0, 0, 0, .08);
@@ -484,7 +483,18 @@ input[type="search"]:focus { border-color: #a0a0a8; }
 .itinerary-time small { display: block; font-size: inherit; opacity: .8; }
 .itinerary-text { padding-block: 6px; overflow-wrap: anywhere; }
 .itinerary-endpoint .itinerary-text { font-weight: 700; }
-.itinerary-rail { position: relative; }
+.transit-badge {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--segment-color);
+    color: var(--transit-text);
+}
+.itinerary-rail {
+    --rail-color: var(--segment-color, var(--accent));
+    position: relative;
+}
 .itinerary-rail::before {
     content: "";
     position: absolute;
@@ -492,10 +502,12 @@ input[type="search"]:focus { border-color: #a0a0a8; }
     bottom: 0;
     left: 50%;
     transform: translateX(-50%);
-    border-left: 2px dotted var(--accent-dark);
+    width: 2px;
+    background: var(--rail-color);
 }
-.itinerary-transit .itinerary-rail::before,
-.itinerary-step[data-mode="drive"] .itinerary-rail::before { border-left-style: solid; }
+:is(.walk-swim, .itinerary-endpoint:has(+ .walk-swim), .walk-swim + .itinerary-terminal:last-child) {
+    --segment-color: var(--walk-swim-color);
+}
 .itinerary-endpoint .itinerary-rail::after {
     content: "";
     position: absolute;
@@ -508,11 +520,19 @@ input[type="search"]:focus { border-color: #a0a0a8; }
     border-radius: 50%;
     background: white;
 }
+.itinerary-terminal .itinerary-rail::after {
+    box-sizing: border-box;
+    width: 11px;
+    height: 11px;
+    border: 1px solid white;
+    background: var(--accent);
+}
+.itinerary-terminal.has-place-icon .itinerary-rail::after { border-radius: 2px; }
 .itinerary-endpoint:first-child .itinerary-rail::before { top: 15px; }
 .itinerary-endpoint:last-child .itinerary-rail::before { bottom: auto; height: 15px; }
 #itinerary .itinerary-line:hover, #itinerary .itinerary-line:focus-visible { background: var(--hover); }
 #itinerary .itinerary-line.selected { color: white; background: var(--selected); }
-#itinerary .itinerary-line.selected .itinerary-rail::before { border-color: white; }
+#itinerary .itinerary-line.selected .itinerary-rail { --rail-color: white; }
 #routeStatus { margin: 8px 0 0; padding-inline: 4px; color: var(--ink); font-size: 14px; line-height: 1.4; }
 footer {
     /* the text is centered between the line and the bottom edge of the panel (its padding included) */
@@ -555,6 +575,20 @@ footer {
 .keyboard-shortcuts td { width: 50%; padding: 3px 0; vertical-align: top; }
 .keyboard-shortcuts td:first-child { padding-right: 8px; text-align: right; white-space: nowrap; }
 .keyboard-shortcuts td + td { padding-left: 8px; text-align: left; }
+@media (width > 700px) {
+    #panelHeader {
+        margin: 0;
+        padding-inline: var(--panel-padding);
+    }
+    #panelContent {
+        /* Keep the same content inset while scrolling all the way to both dividers. */
+        padding-block: 16px 17px;
+    }
+    #hoverInfo {
+        margin: 0 0 calc(-1 * var(--panel-padding));
+        padding-inline: var(--panel-padding);
+    }
+}
 #hoverInfo { -webkit-user-select: none; user-select: none; }
 #hoverInfo span { display: block; }
 #coordinateLine.panel-note { font-size: 13px; font-weight: 400; line-height: 1.3; letter-spacing: normal; text-transform: none; white-space: normal; }
@@ -574,6 +608,13 @@ footer {
     border-width: 2px;
     background-color: var(--accent) !important;
     transform: none;
+}
+#markers > .marker {
+    width: 18px;
+    height: 18px;
+    margin-left: -9px;
+    margin-top: -9px;
+    border-width: 2px;
 }
 .marker.selected { background-color: var(--selected) !important; }
 

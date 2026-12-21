@@ -1420,6 +1420,18 @@ gtadb.Map3D = function(options) {
         gl.depthMask(true);
         gl.disable(gl.BLEND);
     }
+    function appendPathDot(vertices, [x, y], radius) {
+        const elevation = sampleElevation(x, y);
+        if (elevation === null) return;
+        const z = Math.max(0, elevation) + 4;
+        const center = worldToGl(x, y, z);
+        const pointAt = angle => worldToGl(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, z);
+        const angleStep = Math.PI / 8;
+        for (let segment = 0; segment < 16; segment++) {
+            vertices.push(...center, ...pointAt(segment * angleStep), ...pointAt((segment + 1) * angleStep));
+        }
+    }
+
     function renderPaths(matrix) {
         if (!self.paths.length) return;
         gl.useProgram(pathProgram);
@@ -1452,28 +1464,7 @@ gtadb.Map3D = function(options) {
                 const d = worldToGl(end[0] - ox, end[1] - oy, endElevation + 4);
                 vertices.push(...a, ...b, ...c, ...c, ...b, ...d);
             }
-            const roundSegments = 16;
-            points.forEach(function(point) {
-                const rawElevation = sampleElevation(point[0], point[1]);
-                if (rawElevation === null) return;
-                const elevation = Math.max(0, rawElevation) + 4;
-                const center = worldToGl(point[0], point[1], elevation);
-                for (let segment = 0; segment < roundSegments; segment++) {
-                    const firstAngle = segment / roundSegments * Math.PI * 2;
-                    const secondAngle = (segment + 1) / roundSegments * Math.PI * 2;
-                    const first = worldToGl(
-                        point[0] + Math.cos(firstAngle) * halfWidth,
-                        point[1] + Math.sin(firstAngle) * halfWidth,
-                        elevation
-                    );
-                    const second = worldToGl(
-                        point[0] + Math.cos(secondAngle) * halfWidth,
-                        point[1] + Math.sin(secondAngle) * halfWidth,
-                        elevation
-                    );
-                    vertices.push(...center, ...first, ...second);
-                }
-            });
+            for (const point of points) appendPathDot(vertices, point, halfWidth);
             if (!vertices.length) return;
             const color = path.color || [1, 0, 1, 0.95];
             gl.uniform4fv(pathUniforms.color, color);
@@ -1538,7 +1529,7 @@ gtadb.Map3D = function(options) {
 
     function renderMarkers(matrix, eye) {
         const lift = markerLift(self.pitch, self.maxPitch);
-        const iconSize = 24 * (1 + clamp(self.z, 0, 9) / 9) * Math.min(2, window.devicePixelRatio || 1);
+        const iconSize = 16 * (1 + clamp(self.z, 0, 9) / 9) * Math.min(2, window.devicePixelRatio || 1);
         self.ctx.clearRect(0, 0, self.width, self.height);
         const markers = [];
         self.currentLandmarks.concat(self.iconLandmarks || []).forEach(function(landmark) {

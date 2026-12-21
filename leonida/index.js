@@ -5,9 +5,11 @@
     const MAP_METERS = 32768;
     const DEFAULT_VIEW = {x: -4000, y: 2000, z: 1};
     const STYLE_OPTIONS = {Terrain: "day", Satellite: "satellite,1"};
-    const MARKER_COLOR = "ff00ff";
     const SELECTED_COLOR = "0080ff";
     const categoryStyle = getComputedStyle(document.documentElement);
+    const ACCENT_COLOR = categoryStyle.getPropertyValue("--accent").trim();
+    const WALK_SWIM_COLOR = categoryStyle.getPropertyValue("--walk-swim-color").trim();
+    const MARKER_COLOR = ACCENT_COLOR.slice(1);
     const ENTERABLE_COLOR = categoryStyle.getPropertyValue("--category-enterable").trim();
     const OTHER_CATEGORY_COLOR = categoryStyle.getPropertyValue("--category-other").trim();
     // gtageolib (gtadb.org/gtageolib): geocoding, search, places, categories, icons; routing and static
@@ -40,6 +42,7 @@
         activeWaypoint: null, dimension: "2d", hover: null, map: null, markerPlaces: [], markerSelectedAt: 0, request: 0,
         route: null, routePlaces: [], pendingRoutePlaces: [], routing: false, selected: null, selectedWaypoint: null,
         syncedDimension: null, syncedRoute: null, waypoints: [],
+        transitColors: {},
         geoReady: false, pointerInPanel: false, mapPointerStart: null, preferencesOpen: false,
         preferences: {buildings: "wireframes", view: "2d", buildingVisibility: "off", style: "Terrain", distance: "miles", duration: "real-life", car: true, bus: false, train: false, ferry: true, ...DEFAULT_VIEW},
         selectedStep: null,
@@ -97,29 +100,39 @@
         return place ? place.label : "";
     }
 
-    function staticMapUrl(place) {
+    function staticMapUrl(place, columns = 1) {
         let [x, y] = place.point;
         let zoom = place.kind === "point_of_interest" ? 4 : 5;
-        if (place.bounds && place.kind !== "point_of_interest" && place.kind !== "point") {
+        let widthPx = Math.floor(768 / columns);
+        let heightPx = 432;
+        if (place.bounds?.length === 4 && place.bounds.every(Number.isFinite)) {
             const [minimumX, minimumY, maximumX, maximumY] = place.bounds;
-            const width = Math.max(1, maximumX - minimumX);
-            const height = Math.max(1, maximumY - minimumY);
-            x = (minimumX + maximumX) / 2;
-            y = (minimumY + maximumY) / 2;
-            const scale = Math.min(768 * 0.9 / width, 432 * 0.9 / height);   // pixels per meter
-            zoom = Math.max(0, Math.min(5, Math.floor(5 + Math.log2(scale))));
+            const width = maximumX - minimumX;
+            const height = maximumY - minimumY;
+            if (width >= 0 && height >= 0 && (width || height)) {
+                x = (minimumX + maximumX) / 2;
+                y = (minimumY + maximumY) / 2;
+                const scale = Math.min(widthPx * 0.9 / width, heightPx * 0.9 / height);
+                zoom = Math.max(0, Math.min(zoom, Math.floor(5 + Math.log2(scale))));
+                // At zoom 0 the API can cover more ground with a larger image, up to 3840 × 2160.
+                const sizeMultiplier = Math.max(1, Math.min(5, 2 ** -5 / scale));
+                widthPx = Math.ceil(widthPx * sizeMultiplier);
+                heightPx = Math.ceil(heightPx * sizeMultiplier);
+            }
         }
         const parameters = new URLSearchParams({
-            v: "1", gta: "6", center: `${x.toFixed(2)},${y.toFixed(2)}`, zoom, size: "768x432",
+            v: "1", gta: "6", center: `${x.toFixed(2)},${y.toFixed(2)}`, zoom, size: `${widthPx}x${heightPx}`,
+            maptype: state.preferences.style === "Satellite" ? "satellite" : "roadmap",
         });
         return `${API}/staticmap?${parameters}`;
     }
 
     // a landmark or a place (ATM, charger, bus stop) by its id (L172, G3935515280)
-    function placeFromId(id) {
+    function placeFromId(id, bounds) {
         const details = state.geo.place(id);
         if (!details) return null;
         const name = details.displayName.text;
+        const viewport = details.viewport;
         const photos = [...details.photos, ...(details.realLife?.photos || [])]
             .map(photo => state.geo.photoUrl(photo.name));
         // label: the full address (search field, card); rest: the address after the name (category list);
@@ -127,6 +140,7 @@
         const label = details.formattedAddress || name;
         return {
             id, kind: "point_of_interest", name, label, point: details.location,
+            bounds: bounds ?? (viewport ? [...viewport.southwest, ...viewport.northeast] : undefined),
             rest: label.startsWith(name + ", ") ? label.slice(name.length + 2) : "",
             address: details.realLife?.formattedAddress || "", photos,
         };
@@ -241,10 +255,9 @@
         openPhoto(photos[(index + direction + photos.length) % photos.length]);
     }
 
-    function loadPlaceImage(button, place, onFailure, openWhenLoaded = false) {
+    function loadPlaceImage(button, place, onFailure, openWhenLoaded = false, previewColumns = 1) {
         const image = button.querySelector("img");
         const photos = [...new Set(place.photos || [])];
-        const sources = [...photos, staticMapUrl(place)];
         button.dataset.placeId = place.id;
         button.photoModel = {
             game: photos.find(function(source) { return source.includes(",ig.jpg"); }),
@@ -272,13 +285,25 @@
             if (elements.photoViewer.open && (openWhenLoaded || photoOpener === button)) openPhoto(button);
             else if (elements.photoViewer.open) updatePhotoNavigation();
         };
-        image.onerror = () => {
-            if (index < sources.length) {
-                image.src = sources[index++];
-            } else {
+        let showingPreview = false;
+        function loadPreview() {
+            const url = staticMapUrl(place, previewColumns);
+            image.onerror = () => {
                 image.onerror = null;
                 image.removeAttribute("src");
                 onFailure?.(image);
+            };
+            if (image.getAttribute("src") !== url) image.src = url;
+        }
+        button.refreshMapPreview = (columns = previewColumns) => {
+            previewColumns = columns;
+            if (showingPreview) loadPreview();
+        };
+        image.onerror = () => {
+            if (index < photos.length) image.src = photos[index++];
+            else {
+                showingPreview = true;
+                loadPreview();
             }
         };
         image.onerror();
@@ -390,7 +415,7 @@
             widths.clear();
             schedule();
         });
-        fetch("data/place-labels.json?v=3").then(function(response) {
+        fetch("data/place_labels.json").then(function(response) {
             if (!response.ok) throw new Error("Could not load place labels");
             return response.json();
         }).then(function(data) {
@@ -525,7 +550,7 @@
                 const marker = state.categoryMarkers.concat(state.placeMarkers).find(marker => marker.place.id === id);
                 if (marker) {
                     state.markerSelectedAt = performance.now();
-                    useCategoryPlace(marker.place);
+                    useCategoryPlace(marker.place, event.detail);
                 }
                 return;
             }
@@ -600,7 +625,7 @@
         if (elements.searchView.hidden) closeSuggestions(elements.searchInput, elements.searchResults);
     }
 
-    function useCategoryPlace(place) {
+    function useCategoryPlace(place, event = null) {
         if (!state.routing) {
             if (state.selected?.id === place.id) return;
             state.markerSelectedAt = performance.now();
@@ -608,7 +633,8 @@
             selectPlace(place);
             return;
         }
-        if (state.waypoints.some(function(waypoint) { return waypoint?.id === place.id; })) return;
+        const existing = state.waypoints.findIndex(waypoint => waypoint?.id === place.id);
+        if (existing >= 0) return selectWaypoint(existing, event);
         const empty = state.waypoints.findIndex(function(waypoint) { return !waypoint; });
         const index = state.activeWaypoint ?? (empty >= 0 ? empty : state.waypoints.length - 1);
         state.markerSelectedAt = performance.now();
@@ -669,7 +695,7 @@
         button.addEventListener("mousedown", function(event) { event.stopPropagation(); });
         button.addEventListener("click", function(event) {
             event.stopPropagation();
-            useCategoryPlace(place);
+            useCategoryPlace(place, event);
         });
         elements.categoryMarkers.appendChild(button);
         return {element: button, point: place.point, place, icon: image.src,
@@ -738,7 +764,7 @@
         elements.selectedPlaceMarkers.hidden = elements.categoryMarkers.hidden;
         if (elements.categoryMarkers.hidden) return;
         const parent = state.map.getOverlayElement();
-        const scale = 1 + Math.max(0, Math.min(9, state.map.get().z)) / 9;
+        const scale = 16 / 24 * (1 + Math.max(0, Math.min(9, state.map.get().z)) / 9);
         const radius = 12 * scale;
         for (const layer of [elements.categoryMarkers, elements.selectedPlaceMarkers]) {
             if (layer.parentElement !== parent) parent.appendChild(layer);
@@ -774,7 +800,7 @@
     function placeFromSearch(item) {
         if (item.type === "category") return {id: item.id, kind: "category", name: item.name};
         if (item.type === "point_of_interest") {
-            const place = placeFromId(item.id);
+            const place = placeFromId(item.id, item.bounds);
             if (place) return place;
         }
         return {
@@ -1054,14 +1080,18 @@
         const places = state.waypoints.filter(Boolean).slice(0, 3);
         const slots = places.map(function(place) {
             const index = available.findIndex(function(slot) { return slot.dataset.placeId === place.id; });
-            if (index >= 0) return available.splice(index, 1)[0];
+            if (index >= 0) {
+                const [slot] = available.splice(index, 1);
+                slot.refreshMapPreview(places.length);
+                return slot;
+            }
             const slot = document.createElement("button");
             slot.type = "button";
             slot.className = "photo-thumbnail route-image-slot";
             const image = document.createElement("img");
             image.alt = "";
             slot.appendChild(image);
-            loadPlaceImage(slot, place, function(failedImage) { failedImage.remove(); });
+            loadPlaceImage(slot, place, null, false, places.length);
             return slot;
         });
         elements.routeImages.replaceChildren(...slots);
@@ -1249,7 +1279,6 @@
         const elapsed = timestamp => (Date.parse(timestamp) - routeStart) / 1000;
         let previousEnd = routeStart;
         route.legs.forEach(function(leg, legIndex) {
-            result.dots.push(leg.startLocation);
             let previousMode = null;
             const near = step => step.distanceMeters < 25;   // a few meters off the road or the grid
             for (const [stepIndex, step] of leg.steps.entries()) {
@@ -1265,9 +1294,10 @@
                 const hop = (stepIndex === 1 && near(leg.steps[0])) || (stepIndex === leg.steps.length - 1 && near(step));
                 if (previousMode !== null && (transit || previousMode !== mode) && !hop) result.dots.push(step.startLocation);
                 const points = step.polyline.points;
+                const name = transit ? transit.transitLine.name : step.streetName || "";
                 result.steps.push({
                     mode, transit: Boolean(transit), start: elapsed(step.startTime), end: elapsed(step.endTime),
-                    name: transit ? transit.transitLine.name : step.streetName || "",
+                    name, serviceStyle: transit ? transitStyle(mode, name) : null,
                     meters: step.distanceMeters, seconds: seconds(step.staticDuration), points,
                     direction: bearing(points[0], points[points.length - 1]),
                     stops: transit && mode !== "ferry" ? transit.stopCount : 0,
@@ -1278,7 +1308,6 @@
                 previousMode = transit ? "transit" : mode;
                 previousEnd = Date.parse(step.endTime);
             }
-            result.dots.push(leg.endLocation);
             if (legIndex < route.legs.length - 1) result.stops.push({after: result.steps.length, waypoint: legIndex + 1,
                 time: (previousEnd - routeStart) / 1000});
         });
@@ -1322,6 +1351,26 @@
         }
     }
 
+    function transitStyle(mode, serviceName) {
+        const name = mode === "ferry" ? "Dalton Island Ferry" : serviceName;
+        const busNumber = mode === "bus" ? name.split(" ", 1)[0] : "";
+        const key = Object.hasOwn(state.transitColors, name) ? name : busNumber;
+        const colors = Object.hasOwn(state.transitColors, key) ? state.transitColors[key] : null;
+        return {
+            badge: name === "AMLOCO" ? "Amloco" : colors ? key : name,
+            suffix: colors && key !== name ? name.slice(key.length) : "",
+            colors,
+        };
+    }
+
+    function routeColorRgba(hex) {
+        return [1, 3, 5].map(start => parseInt(hex.slice(start, start + 2), 16) / 255).concat(1);
+    }
+
+    function isWalkingOrSwimming(mode) {
+        return mode === "walk" || mode === "swim";
+    }
+
     function renderItinerary() {
         elements.itinerary.replaceChildren();
         elements.routeStatus.textContent = "";
@@ -1331,6 +1380,7 @@
         const origin = document.createElement("button");
         origin.type = "button";
         origin.className = "itinerary-line itinerary-endpoint itinerary-terminal";
+        origin.classList.toggle("has-place-icon", Boolean(iconMarkerFor(originPlace)));
         origin.classList.toggle("selected", state.selectedWaypoint === originIndex);
         origin.append(itineraryCells(displayPlace(originPlace), 0));
         origin.dataset.waypoint = originIndex;
@@ -1343,8 +1393,7 @@
             item.type = "button";
             item.className = "itinerary-line itinerary-step";
             item.classList.toggle("selected", stepIndex === state.selectedStep);
-            item.dataset.mode = step.mode;
-            item.classList.toggle("itinerary-transit", step.transit);
+            item.classList.toggle("walk-swim", step.mode === "wait" || isWalkingOrSwimming(step.mode));
             const text = document.createDocumentFragment();
             const duration = formatDuration(step.seconds);
             const details = step.mode === "wait" ? duration : `${formatDistance(step.meters)}, ${duration}`;
@@ -1352,10 +1401,16 @@
                 text.append(`Wait for the ${step.service} (${details})`);
             } else if (step.transit) {
                 const line = document.createElement("strong");
-                line.textContent = step.mode === "ferry" ? "Ferry" : step.name === "AMLOCO" ? "Amloco" : step.name;
+                const {badge, suffix, colors} = step.serviceStyle;
+                line.textContent = badge;
+                if (colors) {
+                    line.className = "transit-badge";
+                    item.style.setProperty("--segment-color", colors.background);
+                    line.style.setProperty("--transit-text", colors.text);
+                }
                 const stops = step.stops ? `${formatUnit(step.stops, "stop")}, ` : "";
                 const destination = step.destination ? ` to ${step.destination}` : "";
-                text.append("Take the ", line, `${destination} (${stops}${details})`);
+                text.append("Take the ", line, `${suffix}${destination} (${stops}${details})`);
             } else {
                 const action = step.mode === "drive" ? "Drive" : step.mode === "swim" ? "Swim" : "Walk";
                 const street = step.name ? ` ${step.mode === "walk" ? "along" : "on"} ${step.name}` : "";
@@ -1390,6 +1445,7 @@
         const destination = document.createElement("button");
         destination.type = "button";
         destination.className = "itinerary-line itinerary-endpoint itinerary-terminal";
+        destination.classList.toggle("has-place-icon", Boolean(iconMarkerFor(destinationPlace)));
         destination.classList.toggle("selected", state.selectedWaypoint === destinationIndex);
         destination.dataset.waypoint = destinationIndex;
         destination.append(itineraryCells(displayPlace(destinationPlace), state.route.seconds));
@@ -1434,10 +1490,17 @@
         return !deselect;
     }
 
+    function selectMapItinerary(item, waypointIndex, event) {
+        const selected = selectItinerary(item, null, waypointIndex, event);
+        if (selected && !state.preferencesOpen && !elements.directions.hidden) {
+            item.scrollIntoView({block: "nearest", inline: "nearest"});
+        }
+    }
+
     function selectWaypoint(index, event = null) {
         state.activeWaypoint = index;
         const item = elements.itinerary.querySelector(`[data-waypoint="${index}"]`);
-        if (item) selectItinerary(item, null, index, event);
+        if (item) selectMapItinerary(item, index, event);
         else updateMarkers(event?.metaKey && state.selectedWaypoint === index ? null : index);
     }
 
@@ -1523,7 +1586,8 @@
                 ? state.route.steps.flatMap((step, stepIndex) => step.mode === "wait" ? [] : [{
                     points: step.points,
                     width: 10,
-                    color: stepIndex === state.selectedStep ? [0, 0.5, 1, 0.95] : [1, 0, 1, 0.95],
+                    color: stepIndex === state.selectedStep ? [0, 0.5, 1, 0.95]
+                        : routeColorRgba(step.serviceStyle?.colors?.background || (isWalkingOrSwimming(step.mode) ? WALK_SWIM_COLOR : ACCENT_COLOR)),
                 }]) : []});
         }
         if (!visible) return;
@@ -1533,6 +1597,9 @@
             const path = document.createElementNS(NS, "path");
             let pointerStart = null;
             path.dataset.step = stepIndex;
+            path.classList.toggle("walk-swim", isWalkingOrSwimming(step.mode));
+            const color = step.serviceStyle?.colors?.background;
+            if (color) path.style.setProperty("--segment-color", color);
             path.classList.toggle("selected", stepIndex === state.selectedStep);
             path.setAttribute("d", step.points.map((point, pointIndex) => {
                 const [x, y] = screenPoint(point);
@@ -1548,28 +1615,38 @@
                 pointerStart = null;
                 if (moved) return;
                 const item = elements.itinerary.querySelector(`[data-step="${stepIndex}"]`);
-                if (item) selectItinerary(item, null, null, event);
+                if (item) selectMapItinerary(item, null, event);
             });
             return path;
         }));
         const boardingPoint = selectedBoardingPoint();
-        const transitStops = state.route.steps.flatMap((step, stepIndex) =>
-            (step.stopPoints || []).filter(function(point) { return !pointHasPlaceIcon(point); }).map(point => {
-                const [x, y] = screenPoint(point);
+        const waypointPositions = state.markerPlaces.filter(record => !iconMarkerFor(record.place))
+            .map(record => screenPoint(record.place.point));
+        function canShowRouteDot(point, [x, y]) {
+            // Reserve room for the waypoint circle, the smaller dot, and their outlines.
+            return !pointHasPlaceIcon(point)
+                && !waypointPositions.some(([wx, wy]) => Math.hypot(wx - x, wy - y) < 16);
+        }
+        const transitStops = state.route.steps.flatMap(step =>
+            (step.stopPoints || []).flatMap(point => {
+                const position = screenPoint(point);
+                if (!canShowRouteDot(point, position)) return [];
+                const [x, y] = position;
                 const circle = document.createElementNS(NS, "circle");
                 circle.classList.add("transit-stop");
-                circle.classList.toggle("selected", stepIndex === state.selectedStep);
+                const color = step.serviceStyle?.colors?.background;
+                if (color) circle.style.setProperty("--segment-color", color);
                 circle.setAttribute("cx", x);
                 circle.setAttribute("cy", y);
-                circle.setAttribute("r", 4);
+                circle.setAttribute("r", 5);
                 return circle;
             }));
         // each dot once
         const shown = [];
         const dots = state.route.dots.filter(function(point) {
-            if (pointHasPlaceIcon(point)) return false;
             const [x, y] = screenPoint(point);
-            if (shown.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 1)) return false;
+            if (!canShowRouteDot(point, [x, y])
+                || shown.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 1)) return false;
             shown.push([x, y]);
             return true;
         });
@@ -1578,19 +1655,9 @@
             const circle = document.createElementNS(NS, "circle");
             circle.setAttribute("cx", x);
             circle.setAttribute("cy", y);
-            const waypointIndex = state.waypoints.findIndex(place => place && Math.hypot(
-                place.point[0] - point[0], place.point[1] - point[1]
-            ) < 0.01);
-            const waypoint = waypointIndex >= 0;
-            circle.classList.toggle("waypoint", waypoint);
-            circle.classList.toggle("selected", boardingPoint
-                ? Math.hypot(boardingPoint[0] - point[0], boardingPoint[1] - point[1]) < 0.01
-                : waypointIndex === state.selectedWaypoint);
-            circle.setAttribute("r", waypoint ? 9 : 5);
-            if (waypoint) circle.addEventListener("click", event => {
-                event.stopPropagation();
-                selectWaypoint(waypointIndex, event);
-            });
+            circle.classList.toggle("selected", Boolean(boardingPoint)
+                && Math.hypot(boardingPoint[0] - point[0], boardingPoint[1] - point[1]) < 0.01);
+            circle.setAttribute("r", 5);
             return circle;
         }));
     }
@@ -1689,6 +1756,8 @@
             updateMarkers();
         } else if (name === "style") {
             state.map.set({tileSet: STYLE_OPTIONS[value]});
+            elements.selectionImage.refreshMapPreview?.();
+            for (const slot of elements.routeImages.children) slot.refreshMapPreview();
         } else if (name === "buildingVisibility") {
             state.map.set({showBuildings: value === "on"});
         }
@@ -1873,7 +1942,16 @@
                 script.onerror = () => reject(new Error("Could not load " + script.src));
                 document.head.appendChild(script);
             });
-            state.geo = await gtageolib.load(GEOLIB + "data/", {icons: ICONS});
+            const transitColors = fetch("data/transit_colors.json?v=3").then(response => {
+                if (!response.ok) throw new Error(`Transit colors: HTTP ${response.status}`);
+                return response.json();
+            }).catch(error => {
+                console.warn("Could not load transit colors", error);
+                return {};
+            });
+            [state.geo, state.transitColors] = await Promise.all([
+                gtageolib.load(GEOLIB + "data/", {icons: ICONS}), transitColors,
+            ]);
             state.geoReady = true;
             initializeMap();
             finishLoading();

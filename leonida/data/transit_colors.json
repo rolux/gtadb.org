@@ -1,0 +1,74 @@
+{
+  "1050": {
+    "background": "#e71526",
+    "text": "#ffffff"
+  },
+  "1024": {
+    "background": "#151515",
+    "text": "#ffffff"
+  },
+  "1032": {
+    "background": "#e99029",
+    "text": "#ffffff"
+  },
+  "1071": {
+    "background": "#239fe7",
+    "text": "#ffffff"
+  },
+  "1618": {
+    "background": "#e9c715",
+    "text": "#000000"
+  },
+  "A55": {
+    "background": "#21d3b5",
+    "text": "#000000"
+  },
+  "1029": {
+    "background": "#212283",
+    "text": "#ffffff"
+  },
+  "69": {
+    "background": "#ec5bd8",
+    "text": "#ffffff"
+  },
+  "420": {
+    "background": "#18ed12",
+    "text": "#000000"
+  },
+  "LC": {
+    "background": "#9145ec",
+    "text": "#ffffff"
+  },
+  "N02": {
+    "background": "#c89452",
+    "text": "#ffffff"
+  },
+  "Dashound State Loop": {
+    "background": "#ffd400",
+    "text": "#000000"
+  },
+  "Dashound Keys Loop": {
+    "background": "#39a2e7",
+    "text": "#ffffff"
+  },
+  "Airport Mule Line": {
+    "background": "#7fb239",
+    "text": "#ffffff"
+  },
+  "City Mule Line": {
+    "background": "#e4a460",
+    "text": "#ffffff"
+  },
+  "Central Line": {
+    "background": "#dea6bd",
+    "text": "#ffffff"
+  },
+  "AMLOCO": {
+    "background": "#d33636",
+    "text": "#ffffff"
+  },
+  "Dalton Island Ferry": {
+    "background": "#808080",
+    "text": "#ffffff"
+  }
+}
