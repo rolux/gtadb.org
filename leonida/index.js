@@ -337,21 +337,24 @@
 
     function landmarkPropertyLabels(geo, labels) {
         const nameKey = name => normalize(name).replace(/['’‘]/g, "").replace(/\s+/g, " ").trim();
-        const premiseNames = new Set(geo.premises.map(premise => nameKey(premise.name)));
+        const boundaryNames = new Set(geo.premises.map(premise => nameKey(premise.name)));
+        for (const {props} of geo.pieces) {
+            if (props.administrative_area_level_3) boundaryNames.add(nameKey(props.administrative_area_level_3));
+        }
         for (const label of labels) {
-            if (label.kind === "property") premiseNames.add(nameKey(label.name));
+            if (Object.hasOwn(PLACE_LABEL_STYLES, label.kind)) boundaryNames.add(nameKey(label.name));
         }
 
         const properties = [];
         for (const landmark of geo.landmarks.values()) {
-            const isPark = landmark.tags.some(tag => /^#?(?:state)?park$/.test(tag));
-            if (!isPark && !landmark.tags.includes("property") && !landmark.tags.includes("#property")) continue;
+            const isNatural = landmark.tags.some(tag => /^#?(?:park|statepark|naturalfeature)$/.test(tag));
+            if (!isNatural && !landmark.tags.includes("property") && !landmark.tags.includes("#property")) continue;
             const name = landmark.ig_address.split(",", 1)[0].trim();
             const [x, y] = landmark.ig_coordinates || [];
             if (!name || name === "?" || !Number.isFinite(x) || !Number.isFinite(y)) continue;
-            if (premiseNames.has(nameKey(name))) continue;
+            if (boundaryNames.has(nameKey(name))) continue;
             const label = {name, point: [x, y], kind: "property", boxArea: 0, minZoom: 6};
-            if (isPark) {
+            if (isNatural) {
                 label.color = PLACE_LABEL_STYLES.natural.color;
             }
             properties.push(label);
