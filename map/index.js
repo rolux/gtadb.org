@@ -1178,7 +1178,7 @@ gtadb.Map = function() {
         self.mapSettingsElement.appendChild(self.tileSetVSelect)
 
         self.tileSetVISelect = document.createElement("select")
-        self.getAvailableTileSets().forEach(function(tileSet) {
+        self.defaults.gta6.tileSets.forEach(function(tileSet) {
             const element = document.createElement("option")
             element.value = tileSet
             element.textContent = ("GTA VI TILE SET: " + tileSet.replace(",", " V")).toUpperCase()
@@ -2186,7 +2186,7 @@ gtadb.Map = function() {
                 const direction = e.key == "T" ? -1 : 1
                 if (self.mapMode == "gta") {
                     const key = "gta" + self.v
-                    const tileSets = self.v == 6 ? self.getAvailableTileSets() : self.defaults[key].tileSets
+                    const tileSets = self.defaults[key].tileSets
                     self[key].tileSet = tileSets[(tileSets.indexOf(self[key].tileSet) + direction + tileSets.length) % tileSets.length]
                     self.tileSet = self[key].tileSet
                     self.setUserSettings()
@@ -2927,12 +2927,6 @@ gtadb.Map = function() {
         }
         // newline since we want "Ambrosia" before "Ambrosia County"
         return parts.join("\n")
-    }
-
-    self.getAvailableTileSets = function() {
-        return self.defaults.gta6.tileSets.filter(function(tileSet) {
-            return self.sessionId || tileSet != "satellite,1"
-        })
     }
 
     self.getIdSortString = function(id) {
