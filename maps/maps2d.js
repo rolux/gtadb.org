@@ -976,6 +976,16 @@ gtadb.Maps = function(options) {
         })
     }
 
+    that.focusGooglemaps = function(lat, lng, zoom) {
+        return self.initGooglemaps().then(function(googleMap) {
+            if (self.mapMode == "googlemaps") {
+                googleMap.getStreetView().setVisible(false)
+                googleMap.moveCamera({center: {lat, lng}, zoom})
+            }
+            return that
+        })
+    }
+
     that.zoomGooglemaps = function(zoom) {
         return self.initGooglemaps().then(function(googleMap) {
             googleMap.setZoom(zoom)

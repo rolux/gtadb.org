@@ -1771,9 +1771,10 @@ gtadb.Map = function() {
             if (!landmark.rlCoordinates) {
                 return
             }
-            self.maps.exitStreetView()
-            self.maps.zoomGooglemaps(16)
-            self.panGooglemaps(landmark.id)
+            const [lat, lng] = landmark.rlCoordinates
+            self.maps.focusGooglemaps(lat, lng, 16).catch(function(error) {
+                console.warn("Could not focus Google Maps on the landmark", error)
+            })
         }
     }
 
