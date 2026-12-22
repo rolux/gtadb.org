@@ -335,6 +335,30 @@
         return Math.min(fadeIn, fadeOut);
     }
 
+    function landmarkPropertyLabels(geo, labels) {
+        const nameKey = name => normalize(name).replace(/['’‘]/g, "").replace(/\s+/g, " ").trim();
+        const premiseNames = new Set(geo.premises.map(premise => nameKey(premise.name)));
+        for (const label of labels) {
+            if (label.kind === "property") premiseNames.add(nameKey(label.name));
+        }
+
+        const properties = [];
+        for (const landmark of geo.landmarks.values()) {
+            const isPark = landmark.tags.some(tag => /^#?(?:state)?park$/.test(tag));
+            if (!isPark && !landmark.tags.includes("property") && !landmark.tags.includes("#property")) continue;
+            const name = landmark.ig_address.split(",", 1)[0].trim();
+            const [x, y] = landmark.ig_coordinates || [];
+            if (!name || name === "?" || !Number.isFinite(x) || !Number.isFinite(y)) continue;
+            if (premiseNames.has(nameKey(name))) continue;
+            const label = {name, point: [x, y], kind: "property", boxArea: 0, minZoom: 6};
+            if (isPark) {
+                label.color = PLACE_LABEL_STYLES.natural.color;
+            }
+            properties.push(label);
+        }
+        return properties;
+    }
+
     function labelBoxesOverlap(a, b) {
         return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     }
@@ -419,7 +443,8 @@
             if (!response.ok) throw new Error("Could not load place labels");
             return response.json();
         }).then(function(data) {
-            labels = data.labels.filter(label => Object.hasOwn(PLACE_LABEL_STYLES, label.kind)).map(function(label) {
+            const placeLabels = data.labels.concat(landmarkPropertyLabels(state.geo, data.labels));
+            labels = placeLabels.filter(label => Object.hasOwn(PLACE_LABEL_STYLES, label.kind)).map(function(label) {
                 const style = PLACE_LABEL_STYLES[label.kind];
                 return {...label, text: style.uppercase ? label.name.toUpperCase() : label.name, style};
             }).sort((a, b) => Number(b.kind === "county") - Number(a.kind === "county") || b.boxArea - a.boxArea);
