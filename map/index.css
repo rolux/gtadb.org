@@ -503,6 +503,9 @@ itemBody > div > div.coordinates > a,
     right: 0;
     top: auto;
 }
+body.googlemaps #coordinatesElement {
+    visibility: hidden;
+}
 #coordinatesPanel.rounded {
     border-top-left-radius: 8px;
 }
