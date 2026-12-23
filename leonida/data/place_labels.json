@@ -1879,16 +1879,6 @@
       "minZoom": 6
     },
     {
-      "name": "Wild Hog Airfield",
-      "point": [
-        -7227.4,
-        3201.8
-      ],
-      "kind": "property",
-      "boxArea": 743705.5,
-      "minZoom": 4.107
-    },
-    {
       "name": "Waste Services",
       "point": [
         -1980.5,
@@ -1949,16 +1939,6 @@
       "minZoom": 4.823
     },
     {
-      "name": "Tucker's Citrus Farm",
-      "point": [
-        -4112.3,
-        3240.8
-      ],
-      "kind": "property",
-      "boxArea": 853682.4,
-      "minZoom": 3.939
-    },
-    {
       "name": "Tortoise Head Power Station",
       "point": [
         -1536.6,
@@ -1997,16 +1977,6 @@
       "kind": "property",
       "boxArea": 402899.2,
       "minZoom": 4.85
-    },
-    {
-      "name": "Swampy Sal's",
-      "point": [
-        -3186.3,
-        1396.4
-      ],
-      "kind": "property",
-      "boxArea": 425610.3,
-      "minZoom": 4.784
     },
     {
       "name": "Sundown Private Airfield",
@@ -2079,16 +2049,6 @@
       "minZoom": 5.413
     },
     {
-      "name": "Sahara Arena",
-      "point": [
-        -240.2,
-        447.0
-      ],
-      "kind": "property",
-      "boxArea": 125811.0,
-      "minZoom": 6
-    },
-    {
       "name": "Rusty Town",
       "point": [
         -6873.5,
@@ -2109,16 +2069,6 @@
       "minZoom": 6
     },
     {
-      "name": "Port Leonida",
-      "point": [
-        -7778.0,
-        4621.8
-      ],
-      "kind": "property",
-      "boxArea": 326998.2,
-      "minZoom": 5.104
-    },
-    {
       "name": "Pegassi Residences",
       "point": [
         -7.0,
@@ -2127,16 +2077,6 @@
       "kind": "property",
       "boxArea": 4754.0,
       "minZoom": 6
-    },
-    {
-      "name": "Paradise Wines Vineyards",
-      "point": [
-        -2978.3,
-        5587.7
-      ],
-      "kind": "property",
-      "boxArea": 515962.2,
-      "minZoom": 4.55
     },
     {
       "name": "Paradise RV Park",
@@ -2260,16 +2200,6 @@
       "minZoom": 6
     },
     {
-      "name": "Howe Dairy",
-      "point": [
-        -4822.5,
-        3248.0
-      ],
-      "kind": "property",
-      "boxArea": 357168.8,
-      "minZoom": 4.997
-    },
-    {
       "name": "Hot Skidz Go-Karting",
       "point": [
         -189.5,
@@ -2278,16 +2208,6 @@
       "kind": "property",
       "boxArea": 21189.6,
       "minZoom": 6
-    },
-    {
-      "name": "Henry J Edwards Airport",
-      "point": [
-        -5733.9,
-        -2544.8
-      ],
-      "kind": "property",
-      "boxArea": 527354.3,
-      "minZoom": 4.524
     },
     {
       "name": "Hamlet Plaza",
@@ -2350,26 +2270,6 @@
       "minZoom": 6
     },
     {
-      "name": "Fleeca Field",
-      "point": [
-        -1585.1,
-        1092.6
-      ],
-      "kind": "property",
-      "boxArea": 290027.7,
-      "minZoom": 5.249
-    },
-    {
-      "name": "Farmer Scrumpy's Red Apple Orchard",
-      "point": [
-        -6013.0,
-        5279.9
-      ],
-      "kind": "property",
-      "boxArea": 792266.1,
-      "minZoom": 4.03
-    },
-    {
       "name": "Excelsior Plaza",
       "point": [
         -2592.7,
@@ -2408,16 +2308,6 @@
       "kind": "property",
       "boxArea": 40919.5,
       "minZoom": 6
-    },
-    {
-      "name": "Draper Refinery",
-      "point": [
-        -7477.8,
-        5352.7
-      ],
-      "kind": "property",
-      "boxArea": 595411.8,
-      "minZoom": 4.376
     },
     {
       "name": "Delfin Mall",
@@ -2550,16 +2440,6 @@
       "minZoom": 6
     },
     {
-      "name": "Ambrosia Rodeo Association",
-      "point": [
-        -3248.6,
-        4455.1
-      ],
-      "kind": "property",
-      "boxArea": 164018.2,
-      "minZoom": 5.941
-    },
-    {
       "name": "Ambrosia Raceway Park",
       "point": [
         -2944.8,
@@ -2568,16 +2448,6 @@
       "kind": "property",
       "boxArea": 107492.4,
       "minZoom": 6
-    },
-    {
-      "name": "Allied Crystal",
-      "point": [
-        -2832.1,
-        3588.7
-      ],
-      "kind": "property",
-      "boxArea": 952048.2,
-      "minZoom": 3.807
     },
     {
       "name": "Abajo Village",

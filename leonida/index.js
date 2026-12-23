@@ -348,13 +348,15 @@
         const properties = [];
         for (const landmark of geo.landmarks.values()) {
             const isNatural = landmark.tags.some(tag => /^#?(?:park|statepark|naturalfeature)$/.test(tag));
-            if (!isNatural && !landmark.tags.includes("property") && !landmark.tags.includes("#property")) continue;
+            const isAirport = landmark.tags.includes("airport") || landmark.tags.includes("#airport");
+            const isProperty = landmark.tags.includes("property") || landmark.tags.includes("#property");
+            if (!isNatural && !isAirport && !isProperty) continue;
             const name = landmark.ig_address.split(",", 1)[0].trim();
             const [x, y] = landmark.ig_coordinates || [];
             if (!name || name === "?" || !Number.isFinite(x) || !Number.isFinite(y)) continue;
             if (boundaryNames.has(nameKey(name))) continue;
             const label = {name, point: [x, y], kind: "property", boxArea: 0, minZoom: 6};
-            if (isNatural) {
+            if (isNatural && !isAirport) {
                 label.color = PLACE_LABEL_STYLES.natural.color;
             }
             properties.push(label);
