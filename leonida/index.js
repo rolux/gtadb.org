@@ -3,6 +3,7 @@
 
     const NS = "http://www.w3.org/2000/svg";
     const MAP_METERS = 32768;
+    const MAX_MAP_ZOOM = 9;
     const DEFAULT_VIEW = {x: -4000, y: 2000, z: 1};
     const STYLE_OPTIONS = {Terrain: "day", Satellite: "satellite,1"};
     const SELECTED_COLOR = "0080ff";
@@ -44,7 +45,8 @@
         syncedDimension: null, syncedRoute: null, waypoints: [],
         transitColors: {},
         geoReady: false, pointerInPanel: false, mapPointerStart: null, preferencesOpen: false,
-        preferences: {buildings: "wireframes", view: "2d", buildingVisibility: "off", style: "Terrain", distance: "miles", duration: "real-life", car: true, bus: false, train: false, ferry: true, ...DEFAULT_VIEW},
+        gridPreview: LOCAL && new URLSearchParams(location.search).get("grid") === "on",
+        preferences: {grid: "off", buildings: "wireframes", view: "2d", buildingVisibility: "off", style: "Terrain", distance: "miles", duration: "real-life", car: true, bus: false, train: false, ferry: true, ...DEFAULT_VIEW},
         selectedStep: null,
         syncedSelectedStep: null,
     };
@@ -368,6 +370,169 @@
         return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     }
 
+    function gridVisibility() {
+        return state.gridPreview ? "on" : state.preferences.grid;
+    }
+
+    function addMapGrid(map) {
+        const cellCount = 26;
+        const cellMeters = 1000;
+        const extent = cellCount * cellMeters / 2;
+        const margin = 8;
+        const canvas = document.createElement("canvas");
+        canvas.className = "map-grid";
+        canvas.setAttribute("aria-hidden", "true");
+        canvas.hidden = true;
+        map.element.insertBefore(canvas, map.element.querySelector("#markers"));
+        const context = canvas.getContext("2d");
+        if (!context) { canvas.remove(); return; }
+
+        function draw() {
+            const view = map.get();
+            const opacity = 0.5 * clamp((view.z - 1.5) / 0.5);
+            canvas.hidden = opacity === 0 || gridVisibility() !== "on" || view.dimension !== "2d" || view.mapMode !== "gta";
+            if (canvas.hidden) return;
+            const width = map.element.clientWidth;
+            const height = map.element.clientHeight;
+            const scale = Math.min(2, window.devicePixelRatio || 1);
+            const pixelWidth = Math.round(width * scale);
+            const pixelHeight = Math.round(height * scale);
+            if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+            if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+            context.setTransform(scale, 0, 0, scale, 0, 0);
+            context.clearRect(0, 0, width, height);
+
+            const [[left, bottom], [right, top]] = map.projectPoints([[-extent, -extent], [extent, extent]]);
+            const step = (right - left) / cellCount;
+            context.lineWidth = Math.max(0.75, Math.min(2, step / cellMeters));
+            context.globalAlpha = opacity;
+            context.strokeStyle = "white";
+            context.beginPath();
+            for (let i = 0; i <= cellCount; i++) {
+                const x = left + i * step;
+                const y = bottom - i * step;
+                context.moveTo(x, top);
+                context.lineTo(x, bottom);
+                context.moveTo(left, y);
+                context.lineTo(right, y);
+            }
+            context.stroke();
+
+            context.font = `700 ${labelSize}px "Google Sans", sans-serif`;
+            context.textAlign = "left";
+            context.textBaseline = "bottom";
+            context.fillStyle = "white";
+            const maxLabelWidth = step - 2 * margin;
+            for (let row = 0; row < cellCount; row++) {
+                const y = bottom - row * step - margin;
+                if (y < 0 || y > height + labelSize) continue;
+                for (let column = 0; column < cellCount; column++) {
+                    const x = left + column * step + margin;
+                    if (x < -maxLabelWidth || x > width) continue;
+                    const text = `${String.fromCharCode(65 + column)}${row + 1}`;
+                    context.fillText(text, x, y, maxLabelWidth);
+                }
+            }
+        }
+
+        map.addEventListener("maprender", draw);
+        map.addEventListener("mapmodechange", draw);
+        document.fonts?.ready.then(draw);
+        draw();
+        return draw;
+    }
+
+    const ADMINISTRATIVE_TYPES = new Set([
+        "administrative_area_level_2", "administrative_area_level_3", "locality",
+        "sublocality_level_1", "neighborhood",
+    ]);
+    const WATER_ADMINISTRATIVE_AREAS = new Set(["Leonida Bay", "Lake Leonida"]);
+
+    function administrativeBounds(place) {
+        const bounds = place.bounds;
+        if (!ADMINISTRATIVE_TYPES.has(place.kind) || WATER_ADMINISTRATIVE_AREAS.has(place.name)
+            || bounds?.length !== 4 || !bounds.every(Number.isFinite)) return null;
+        return bounds;
+    }
+
+    function administrativeOutline(geo, place) {
+        const edges = new Map();
+        for (const {props, rings} of geo.piecesWith(place.kind, place.name)) {
+            if (geo.key(place.kind, place.name, props) !== place.id) continue;
+            for (const ring of rings) {
+                for (const [i, start] of ring.entries()) {
+                    const end = ring[(i + 1) % ring.length];
+                    if (start === end) continue;
+                    // GeoLib shares nodes between neighbors. Drop both sides of each interior edge.
+                    if (edges.get(end)?.delete(start)) continue;
+                    if (!edges.has(start)) edges.set(start, new Set());
+                    edges.get(start).add(end);
+                }
+            }
+        }
+
+        const paths = [];
+        for (const [start, outgoing] of edges) {
+            while (outgoing.size) {
+                let point = start;
+                let path = "M" + start.join(",");
+                do {
+                    const nextEdges = edges.get(point);
+                    const next = nextEdges?.values().next().value;
+                    if (!next) break;
+                    nextEdges.delete(next);
+                    point = next;
+                    path += point === start ? "Z" : "L" + point.join(",");
+                } while (point !== start);
+                paths.push(path);
+            }
+        }
+        return paths.join(" ");
+    }
+
+    function addSelectionBoundaries(map) {
+        const layer = document.createElementNS(NS, "svg");
+        layer.classList.add("selection-boundary");
+        layer.setAttribute("aria-hidden", "true");
+        layer.style.display = "none";
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", ACCENT_COLOR);
+        path.setAttribute("stroke-width", "4");
+        path.setAttribute("stroke-dasharray", "0 5");
+        path.setAttribute("stroke-linecap", "round");
+        path.setAttribute("vector-effect", "non-scaling-stroke");
+        layer.append(path);
+        map.element.insertBefore(layer, map.element.querySelector("#markers"));
+        let selection = "";
+        let outline = "";
+
+        function draw() {
+            const view = map.get();
+            const visible = Boolean(outline) && view.dimension === "2d" && view.mapMode === "gta";
+            layer.style.display = visible ? "" : "none";
+            if (!visible) return;
+            const [[x, y], [east, north]] = map.projectPoints([[0, 0], [1, 1]]);
+            path.setAttribute("transform", `matrix(${east - x} 0 0 ${north - y} ${x} ${y})`);
+        }
+
+        map.addEventListener("maprender", draw);
+        map.addEventListener("mapmodechange", draw);
+        return function update(records) {
+            const places = new Map();
+            for (const {place} of records) {
+                if (administrativeBounds(place)) places.set(place.id, place);
+            }
+            const nextSelection = JSON.stringify([...places.keys()]);
+            if (nextSelection !== selection) {
+                selection = nextSelection;
+                outline = [...places.values()].map(place => administrativeOutline(state.geo, place)).join("");
+                path.setAttribute("d", outline);
+            }
+            draw();
+        };
+    }
+
     function addPlaceLabels(map) {
         if (new URLSearchParams(location.search).get("labels") === "off") return;
         const canvas = document.createElement("canvas");
@@ -478,6 +643,7 @@
         state.markerPlaces = state.routing
             ? state.waypoints.map((place, waypointIndex) => ({place, waypointIndex})).filter(record => record.place)
             : state.selected ? [{place: state.selected, waypointIndex: null}] : [];
+        state.updateSelectionBoundaries(state.markerPlaces);
         updatePlaceMarkers();
         const markers = state.markerPlaces.map(markerFor).filter(function(marker, index) {
             return !iconMarkerFor(state.markerPlaces[index].place);
@@ -523,7 +689,7 @@
         state.dimension = view;
         state.map = gtadb.Maps({
             buildings, showBuildings: buildingVisibility === "on", clickToPan: false, focused: true, parentElement: document.body, v: 6, dimension: state.dimension,
-            mapMode: "gta", getProjectionOffset, gta6: {x, y, z, tileSet: STYLE_OPTIONS[style], tileSets},
+            mapMode: "gta", maxZ: MAX_MAP_ZOOM, getProjectionOffset, gta6: {x, y, z, tileSet: STYLE_OPTIONS[style], tileSets},
         });
         document.addEventListener("mousedown", function(event) {
             const marker = event.target.closest?.(".marker");
@@ -551,6 +717,8 @@
             scheduleHoverRender();
         });
         document.getElementById("markers").append(elements.categoryMarkers, elements.routeOverlay, elements.selectedPlaceMarkers);
+        state.redrawGrid = addMapGrid(state.map);
+        state.updateSelectionBoundaries = addSelectionBoundaries(state.map);
         addPlaceLabels(state.map);
         elements.routeOverlay.addEventListener("mousedown", function(event) { event.stopPropagation(); });
         state.map.addEventListener("mapchange", renderRouteOverlay);
@@ -962,7 +1130,7 @@
         elements.selectionAddress.textContent = place.address || "";
         elements.selectionCard.hidden = false;
         updateMarkers();
-        if (pan) positionOnMap(place.point, 4);
+        if (pan) positionOnSearchResult(place);
     }
 
     function clearSelection() {
@@ -1081,7 +1249,7 @@
         renderWaypointFields();
         updateMarkers(null);
         updateDirectionActions();
-        if (pan) positionOnMap(place.point, 4);
+        if (pan) positionOnSearchResult(place);
         requestRoute();
     }
 
@@ -1562,6 +1730,13 @@
         state.map.set({x, y, z: zoom});
     }
 
+    function positionOnSearchResult(place) {
+        const bounds = administrativeBounds(place);
+        if (!bounds) return positionOnMap(place.point, 4);
+        const [west, south, east, north] = bounds;
+        fitPoints([[west, south], [east, north]], MAX_MAP_ZOOM, 128);
+    }
+
     function centerOn(point, minimumZoom = 0) {
         positionOnMap(point, Math.max(state.map.get().z, minimumZoom));
     }
@@ -1586,11 +1761,12 @@
             innerHeight / 2 - (point[1] - mapState.y) / metersPerPixel];
     }
 
-    function fitPoints(points, maximumZoom = 5) {
+    function fitPoints(points, maximumZoom = 5, padding) {
         if (!points?.length) return;
         const viewport = visibleMapViewport();
-        const widthPixels = viewport.width * 0.9;
-        const heightPixels = viewport.height * 0.9;
+        const availablePixels = size => padding === undefined ? size * 0.9 : size - 2 * Math.min(padding, size / 4);
+        const widthPixels = availablePixels(viewport.width);
+        const heightPixels = availablePixels(viewport.height);
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
         for (const point of points) {
             minX = Math.min(minX, point[0]); maxX = Math.max(maxX, point[0]);
@@ -1746,7 +1922,8 @@
 
     function renderPreferences() {
         document.querySelectorAll(".segmented").forEach(control => {
-            const value = state.preferences[control.dataset.preference];
+            const name = control.dataset.preference;
+            const value = name === "grid" ? gridVisibility() : state.preferences[name];
             control.querySelectorAll("button").forEach(button => {
                 const selected = button.dataset.value === value;
                 button.classList.toggle("selected", selected);
@@ -1780,6 +1957,7 @@
 
     function setPreference(name, value) {
         if (name === "style" && !Object.hasOwn(STYLE_OPTIONS, value)) value = "Terrain";
+        if (name === "grid") state.gridPreview = false;
         state.preferences[name] = value;
         savePreferences();
         if (name === "view") {
@@ -1791,6 +1969,8 @@
             state.map.set({tileSet: STYLE_OPTIONS[value]});
             elements.selectionImage.refreshMapPreview?.();
             for (const slot of elements.routeImages.children) slot.refreshMapPreview();
+        } else if (name === "grid") {
+            state.redrawGrid?.();
         } else if (name === "buildingVisibility") {
             state.map.set({showBuildings: value === "on"});
         }
@@ -1946,7 +2126,7 @@
                 for (const [key, value] of Object.entries(DEFAULT_VIEW)) {
                     if (!Number.isFinite(state.preferences[key])) state.preferences[key] = value;
                 }
-                if (state.preferences.z < 0 || state.preferences.z > 9) state.preferences.z = DEFAULT_VIEW.z;
+                if (state.preferences.z < 0 || state.preferences.z > MAX_MAP_ZOOM) state.preferences.z = DEFAULT_VIEW.z;
                 state.preferences.train = saved.train === true || saved.metro === true;
                 delete state.preferences.metro;
             } catch (_error) {}
@@ -1959,6 +2139,7 @@
             // The old display switch persisted "on" by default without controlling the renderer.
             delete state.preferences.showBuildings;
             if (!["off", "on"].includes(state.preferences.buildingVisibility)) state.preferences.buildingVisibility = "off";
+            if (!["off", "on"].includes(state.preferences.grid)) state.preferences.grid = "off";
             savePreferences();
             if (!Object.hasOwn(STYLE_OPTIONS, state.preferences.style)) {
                 state.preferences.style = "Terrain";

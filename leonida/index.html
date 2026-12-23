@@ -14,7 +14,7 @@
     <link rel="icon" href="https://gtadb.org/images/iconLeonida.png">
     <link rel="stylesheet" href="maps/maps.css?v=4">
     <link rel="stylesheet" href="maps/maps3d.css">
-    <link rel="stylesheet" href="index.css?v=99">
+    <link rel="stylesheet" href="index.css?v=101">
 </head>
 <body>
     <svg id="routeOverlay" aria-hidden="true">
@@ -88,9 +88,11 @@
             </div>
             <label id="styleLabel">Map style</label>
             <div class="segmented" data-preference="style" role="group" aria-labelledby="styleLabel"><button type="button" data-value="Terrain">Terrain</button><button type="button" data-value="Satellite">Satellite</button></div>
+            <label id="gridLabel">Grid</label>
+            <div class="segmented" data-preference="grid" role="group" aria-labelledby="gridLabel"><button type="button" data-value="off">Off</button><button type="button" data-value="on">On</button></div>
             <label>Map view</label>
             <div class="segmented" data-preference="view"><button data-value="2d">2D</button><button data-value="3d">3D</button></div>
-            <label>Buildings</label>
+            <label>3D buildings</label>
             <div class="segmented" data-preference="buildingVisibility"><button data-value="off">Off</button><button data-value="on">On</button></div>
             <label>Distance</label>
             <div class="segmented" data-preference="distance"><button data-value="miles">Miles</button><button data-value="meters">Meters</button></div>
@@ -153,6 +155,6 @@
     <script src="maps/maps2d.js?v=1"></script>
     <script src="maps/maps.js?v=16"></script>
     <script src="maps/maps3d.js?v=36"></script>
-    <script src="index.js?v=143"></script>
+    <script src="index.js?v=151"></script>
 </body>
 </html>
