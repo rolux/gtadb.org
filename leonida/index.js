@@ -16,6 +16,7 @@
     // gtageolib (gtadb.org/gtageolib): geocoding, search, places, categories, icons; routing and static
     // map previews come from the API (api.gtadb.org, or the local one at port 8081)
     const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+    const STREET_LABEL_PREVIEW = LOCAL && new URLSearchParams(location.search).get("streetLabels") === "preview";
     const API = LOCAL ? "http://127.0.0.1:8081" : "https://api.gtadb.org";
     // locally (Leonida served from its own folder, tiles at /tiles): a link leonida/_gtageolib to the clone
     // (the leading _ keeps it out of upload-leonida.sh)
@@ -533,6 +534,233 @@
         };
     }
 
+    const STREET_LABEL_START_ZOOM = 6;
+    const STREET_LABEL_SPACING = 256;
+    const STREET_LABEL_MIN_SPACING = STREET_LABEL_SPACING * 0.75;
+    const STREET_LABEL_SIZE = 14;
+    const STREET_LABEL_FONT = `italic 400 ${STREET_LABEL_SIZE}px "Google Sans", sans-serif`;
+
+    function streetLabelStretches(ways, nodes) {
+        const neighbors = new Map();
+        for (const ids of ways) {
+            for (let i = 1; i < ids.length; i++) {
+                const a = ids[i - 1], b = ids[i];
+                if (a === b) continue;
+                if (!neighbors.has(a)) neighbors.set(a, new Set());
+                if (!neighbors.has(b)) neighbors.set(b, new Set());
+                neighbors.get(a).add(b);
+                neighbors.get(b).add(a);
+            }
+        }
+
+        // At a junction, join the straightest opposing links first so a slip road
+        // does not break the main carriageway into short label stretches.
+        const continuations = new Map();
+        for (const [id, links] of neighbors) {
+            if (links.size < 2) continue;
+            const pairs = new Map();
+            continuations.set(id, pairs);
+            const [x, y] = nodes[id];
+            const bearings = [...links].map(link => {
+                const [nx, ny] = nodes[link];
+                return {link, angle: Math.atan2(ny - y, nx - x)};
+            });
+            const candidates = [];
+            for (let i = 0; i < bearings.length; i++) {
+                for (let j = i + 1; j < bearings.length; j++) {
+                    const a = bearings[i], b = bearings[j];
+                    const alignment = Math.cos(a.angle - b.angle);
+                    if (links.size === 2 || alignment <= -0.75) {
+                        candidates.push({a: a.link, b: b.link, alignment});
+                    }
+                }
+            }
+            candidates.sort((a, b) => a.alignment - b.alignment);
+            for (const {a, b} of candidates) {
+                if (pairs.has(a) || pairs.has(b)) continue;
+                pairs.set(a, b);
+                pairs.set(b, a);
+            }
+        }
+
+        const stretches = [];
+        function follow(start, next) {
+            const stretch = [start];
+            let current = start;
+            while (next !== undefined && neighbors.get(current).delete(next)) {
+                neighbors.get(next).delete(current);
+                stretch.push(next);
+                const continuation = continuations.get(next)?.get(current);
+                current = next;
+                next = continuation;
+            }
+            stretches.push(stretch);
+        }
+        for (const [id, links] of neighbors) {
+            for (const next of links) {
+                if (!continuations.get(id)?.has(next)) follow(id, next);
+            }
+        }
+        for (const [id, links] of neighbors) {
+            for (const next of links) follow(id, next);
+        }
+        return stretches;
+    }
+
+    function streetLabelPath(ids, nodes) {
+        const points = [nodes[ids[0]]], distances = [0];
+        let length = 0;
+        for (const id of ids.slice(1)) {
+            const point = nodes[id], previous = points.at(-1);
+            const segment = Math.hypot(point[0] - previous[0], point[1] - previous[1]);
+            if (segment === 0) continue;
+            length += segment;
+            points.push(point);
+            distances.push(length);
+        }
+        return {points, distances, length};
+    }
+
+    function streetPointAt({points, distances, length}, distance) {
+        const d = Math.max(0, Math.min(length, distance));
+        let low = 1, high = distances.length - 1;
+        while (low < high) {
+            const middle = Math.floor((low + high) / 2);
+            if (distances[middle] < d) low = middle + 1;
+            else high = middle;
+        }
+        const [ax, ay] = points[low - 1], [bx, by] = points[low];
+        const fraction = (d - distances[low - 1]) / (distances[low] - distances[low - 1]);
+        return [ax + (bx - ax) * fraction, ay + (by - ay) * fraction];
+    }
+
+    function streetAnchor(path, target, reach, text, span) {
+        const half = Math.min(span / 2, path.length / 2);
+        let best;
+        for (const offset of [0, -0.5, 0.5, -1, 1]) {
+            const distance = Math.max(half, Math.min(path.length - half, target + offset * reach));
+            const point = streetPointAt(path, distance);
+            const [ax, ay] = streetPointAt(path, distance - half);
+            const [bx, by] = streetPointAt(path, distance + half);
+            const dx = bx - ax, dy = by - ay;
+            // Prefer a straight stretch with the anchor close to the center of the chord.
+            const score = Math.hypot(dx, dy) / (2 * half)
+                - Math.hypot(point[0] - (ax + bx) / 2, point[1] - (ay + by) / 2) / half
+                - 0.05 * Math.abs(offset);
+            if (best && score <= best.score) continue;
+            const angle = Math.atan2(-dy, dx);
+            best = {point, text, score, angle: angle > Math.PI / 2 ? angle - Math.PI
+                : angle < -Math.PI / 2 ? angle + Math.PI : angle};
+        }
+        return best;
+    }
+
+    function buildStreetLabels(routes, context) {
+        const primary = [], nearby = [];
+        if (!routes?.roads) return {primary, nearby};
+        const {classes, names, roads} = routes;
+        const byName = new Map();
+        for (const [ids, classId, nameId] of roads.ways) {
+            const name = names[nameId];
+            if (!name || /unknown/i.test(name) || classes[classId] === "train_track") continue;
+            if (!byName.has(name)) byName.set(name, []);
+            byName.get(name).push(ids);
+        }
+
+        context.font = STREET_LABEL_FONT;
+        context.letterSpacing = "0px";
+        const metersPerPixel = MAP_METERS / (1024 * 2 ** STREET_LABEL_START_ZOOM);
+        const streets = [...byName].map(([name, ways]) => {
+            const paths = streetLabelStretches(ways, roads.nodes).map(ids => streetLabelPath(ids, roads.nodes))
+                .filter(path => path.length > 0).sort((a, b) => b.length - a.length);
+            return {name, paths, span: Math.max(12, context.measureText(name).width * metersPerPixel)};
+        }).sort((a, b) => (b.paths[0]?.length ?? 0) - (a.paths[0]?.length ?? 0));
+
+        for (const {name, paths, span} of streets) {
+            const anchors = [];
+            for (const [index, path] of paths.entries()) {
+                // Short branches often inherit the main road's name. Keep one even for a short street.
+                if (index > 0 && path.length < Math.max(64, span)) continue;
+                const count = Math.max(1, Math.round(path.length / STREET_LABEL_SPACING));
+                const step = path.length / count;
+                const middle = (count - 1) / 2;
+                const intervals = Array.from({length: count}, (_, i) => i)
+                    .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+                for (const i of intervals) {
+                    const start = i * step;
+                    const anchor = streetAnchor(path, start + step / 2, step / 4, name, span);
+                    const [x, y] = anchor.point;
+                    // Separate same-name labels across road stretches, including opposite carriageways.
+                    if (!anchors.some(([ax, ay]) => Math.hypot(x - ax, y - ay) < STREET_LABEL_MIN_SPACING)) {
+                        anchors.push(anchor.point);
+                        primary.push(anchor);
+                    } else {
+                        nearby.push(anchor);
+                    }
+                    if (step <= 32) continue;
+                    // Give labels another position when a place name or the viewport edge hides the preferred one.
+                    for (const fraction of [0.125, 0.375, 0.625, 0.875]) {
+                        nearby.push(streetAnchor(path, start + step * fraction, step / 16, name, span));
+                    }
+                }
+            }
+        }
+        return {primary, nearby};
+    }
+
+    function drawStreetLabels(map, context, streets, view, width, height, placed, widths) {
+        const opacity = clamp((view.z - STREET_LABEL_START_ZOOM + fade) / fade);
+        if (!opacity) return;
+        const metersPerPixel = MAP_METERS / (1024 * 2 ** view.z);
+        const rangeX = width * metersPerPixel / 2;
+        const rangeY = height * metersPerPixel / 2;
+        const shownNames = new Map();
+        context.font = STREET_LABEL_FONT;
+        context.letterSpacing = "0px";
+        context.lineWidth = 2;
+        context.strokeStyle = "rgba(0, 0, 0, .8)";
+        context.fillStyle = "#eee";
+        context.globalAlpha = opacity;
+
+        const repeatDistance = Math.max(180, STREET_LABEL_MIN_SPACING / metersPerPixel);
+
+        function draw(candidates) {
+            const visible = candidates.filter(({point: [x, y]}) =>
+                Math.abs(x - view.x) <= rangeX && Math.abs(y - view.y) <= rangeY);
+            const points = map.projectPoints(visible.map(label => label.point));
+            for (const [index, {text, angle}] of visible.entries()) {
+                const [x, y] = points[index];
+                const previous = shownNames.get(text);
+                if (previous?.some(([px, py]) => Math.hypot(x - px, y - py) < repeatDistance)) continue;
+                let halfTextWidth = widths.get(text);
+                if (halfTextWidth === undefined) {
+                    halfTextWidth = context.measureText(text).width / 2 + 3;
+                    widths.set(text, halfTextWidth);
+                }
+                const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
+                const halfTextHeight = STREET_LABEL_SIZE / 2 + 3;
+                const halfWidth = c * halfTextWidth + s * halfTextHeight;
+                const halfHeight = s * halfTextWidth + c * halfTextHeight;
+                const box = {left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight};
+                if (box.left < 0 || box.right > width || box.top < 0 || box.bottom > height) continue;
+                if (placed.some(other => labelBoxesOverlap(box, other))) continue;
+                placed.push(box);
+                if (previous) previous.push([x, y]);
+                else shownNames.set(text, [[x, y]]);
+                context.save();
+                context.translate(x, y);
+                context.rotate(angle);
+                context.strokeText(text, 0, 0);
+                context.fillText(text, 0, 0);
+                context.restore();
+            }
+        }
+
+        draw(streets.primary);
+        if (view.z >= STREET_LABEL_START_ZOOM) draw(streets.nearby);
+        context.globalAlpha = 1;
+    }
+
     function addPlaceLabels(map) {
         if (new URLSearchParams(location.search).get("labels") === "off") return;
         const canvas = document.createElement("canvas");
@@ -545,6 +773,8 @@
         let labels = [];
         let frame = null;
         const widths = new Map();
+        const streetWidths = new Map();
+        let streets;
 
         function draw() {
             const view = map.get();
@@ -593,6 +823,10 @@
                 context.fillText(text, x, y);
             }
             context.globalAlpha = 1;
+            if (view.z > STREET_LABEL_START_ZOOM - fade) {
+                streets ??= buildStreetLabels(state.geo.routesData, context);
+                drawStreetLabels(map, context, streets, view, width, height, placed, streetWidths);
+            }
         }
 
         function schedule() {
@@ -607,6 +841,8 @@
         map.addEventListener("mapmodechange", schedule);
         document.fonts?.ready.then(function() {
             widths.clear();
+            streetWidths.clear();
+            streets = undefined;
             schedule();
         });
         fetch("data/place_labels.json").then(function(response) {
@@ -674,6 +910,7 @@
     }
 
     function saveMapPosition() {
+        if (STREET_LABEL_PREVIEW) return;
         const {x, y, z} = state.map.get();
         if (![x, y, z].every(Number.isFinite)) return;
         const preferences = state.preferences;
@@ -684,7 +921,10 @@
     }
 
     function initializeMap() {
-        const {buildings, buildingVisibility, view, style, x, y, z} = state.preferences;
+        const {buildings, buildingVisibility, style} = state.preferences;
+        const {view, x, y, z} = STREET_LABEL_PREVIEW
+            ? {view: "2d", x: -1130, y: -1430, z: 6.5}
+            : state.preferences;
         const tileSets = Object.values(STYLE_OPTIONS);
         state.dimension = view;
         state.map = gtadb.Maps({
