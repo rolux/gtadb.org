@@ -7575,7 +7575,7 @@
     "L7575": ["Wells Accounting Group, Crossroad Park Minimall, I-404, Port Gellhorn", [-6370.495451060261, 3837.431931652093], [3840, 2160], "", [], [], [], "a656a2", [1798553580, 1798553556, 0]],
     "L7576": ["Discount, Crossroad Park Minimall, I-404, Port Gellhorn", [-6397.194558436175, 3903.9274315373304], [3840, 2160], "", [], [], [], "389a43", [1798553909, 1798553909, 0]],
     "L7577": ["?, Gellhorn Ave, Port Gellhorn", [-6347.876971157455, 4442.816950903903], [3840, 2160], "", [], [], [], "2fbc75", [1798556079, 1798556073, 0]],
-    "L7578": ["Camp Kelly Historic State Park, Sabal Palms, Waning Sands", [-865.1751342955898, 4736.713082448038], [], "Camp Murphy Bike Park, Jupiter, FL 33469, USA", [27.0030954, -80.1018077], [], ["#statepark"], "6ba9a5", [1798566985, 0, 0]],
+    "L7578": ["Camp Kelly Historic State Park, Sabal Palms, Waning Sands", [-865.1751342955898, 4736.713082448038], [], "Camp Murphy Bike Park, Jupiter, FL 33469, USA", [27.0030954, -80.1018077], [], ["statepark"], "6ba9a5", [1798587967, 0, 0]],
     "L7579": ["?, Buckskin", [-4309.997, 569.643], [], "", [], [], [], "2fbc75", [1798558612, 0, 0]],
     "L7580": ["Rosita's Flowers, Port Gellhorn", [-6551.989446147965, 3608.884371789971], [], "", [], [], ["flowers"], "50ac8a", [1798560099, 0, 0]],
     "L7581": ["?, Kelly County", [-4517.208, 2667.302], [], "", [], [], [], "2fbc75", [1798562316, 0, 0]],
