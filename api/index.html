@@ -2,7 +2,7 @@
 <html lang="en">
     <head>
         <title>api.gtadb.org - map and geo APIs for GTA</title>
-        <link rel="icon" href="https://gtadb.org/index.png"/>
+        <link rel="icon" href="index.png"/>
         <link rel="stylesheet" href="https://gtadb.org/index.css"/>
         <meta charset="utf-8"/>
         <meta name="description" content="A suite of geo APIs for GTA IV, V and VI"/>
@@ -346,10 +346,16 @@ intermediates       x,y|x,y|... (stops along the way)
 travelMode          DRIVE (default), WALK or TRANSIT
 allowedTravelModes  for TRANSIT: BUS, RAIL, SUBWAY, TRAIN, FERRY (comma-separated, default all)
 avoidFerries        1: no ferries
+allowBoat           1: consider a private boat connection
+allowBicycle        1: consider cycling on bike lanes and off-road land
+allowHelicopter     1: consider a helicopter connection
+allowPlane          1: consider a fixed-wing connection
 departureTime       milliseconds or ISO 8601 (default: now)
 timeType            real (default) or game: durations and times in real-life or in-game time</code></pre></p>
-            <p>The same request can also be sent as HTTP/POST with a JSON body, as in Google's Routes API (<code>transitPreferences.allowedTravelModes</code>, <code>routeModifiers.avoidFerries</code>).</p>
-            <p>A route has one leg per stop, and a leg has one step per stretch of road or ride. Steps are <code>DRIVE</code>, <code>WALK</code>, <code>SWIM</code> or <code>TRANSIT</code>; transit steps have <code>transitDetails</code> (line, stops, departure and arrival). Waiting for a bus or train shows as the gap between one step's <code>endTime</code> and the next one's <code>startTime</code>. Polylines are lists of points (shortened above).</p>
+            <p>The same request can also be sent as HTTP/POST with a JSON body, as in Google's Routes API (<code>transitPreferences.allowedTravelModes</code>, <code>routeModifiers.avoidFerries</code>, <code>routeModifiers.allowBoat</code>, <code>routeModifiers.allowBicycle</code>, <code>routeModifiers.allowHelicopter</code>, <code>routeModifiers.allowPlane</code>).</p>
+            <p>A route has one leg per stop, and a leg has one step per stretch of road or ride. Standard steps include <code>DRIVE</code>, <code>WALK</code>, <code>BICYCLE</code>, <code>SWIM</code>, and <code>TRANSIT</code>; transit steps have <code>transitDetails</code> (line, stops, departure and arrival). Waiting for a bus or train shows as the gap between one step's <code>endTime</code> and the next one's <code>startTime</code>. Polylines are lists of points (shortened above).</p>
+            <p>Optional flight modes compare an end-to-end flight, including ground access, with the surface route. Flying steps use <code>HELICOPTER</code> or <code>PLANE</code>. Their <code>aviationDetails</code> include <code>action</code>, <code>departurePoint</code>, and <code>arrivalPoint</code>, plus <code>runway</code> for a takeoff or landing and <code>heading</code> for fixed-wing cruise. Helicopters fly at 150 mph. Fixed-wing flights use 200 mph in the air and 100 mph on the runway. Routes avoid the configured no-fly polygons. Elevated helipad access uses a modeled walking link with a slope penalty.</p>
+            <p>Boat steps use <code>BOAT</code> and may include <code>waterBodyName</code>. Private boats and scheduled ferry access are independently controlled.</p>
             <p>In-game time is based on the Leonida Mean Minute, which corresponds to 5 seconds of real-life time.</p>
             <h2>GTADB Static Maps API</h2>
             <p>Get a map image with a given center, zoom level, size and map type (here, 2 &times; 2 kilometers of Key Lento at 2 meters per pixel):</p>

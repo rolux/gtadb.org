@@ -203,7 +203,7 @@ body.map {
 }
 body.map h1, body.map h2, body.map h3 {
     background-color: rgb(0, 64, 128);
-    color: rgb(192, 224, 255);
+    color: rgb(255, 255, 255);
 }
 body.map h2 {
     margin-top: 16px;
