@@ -192,7 +192,7 @@ ROUTE_KEYS = ("travelMode", "departureTime", "timeType")
 @app.route("/routes", methods=["GET", "POST"])
 def routes():
     """POST: Google's computeRoutes JSON body. GET: origin=x,y, destination=x,y, intermediates=x,y|x,y,
-    travelMode, allowedTravelModes=BUS,RAIL,..., avoidFerries=1, departureTime, timeType."""
+    travelMode, allowedTravelModes=BUS,RAIL,..., route modifier flags, departureTime, timeType."""
     if request.method == "POST":
         body = request.get_json(silent=True)
         if not isinstance(body, dict):
@@ -205,15 +205,22 @@ def routes():
         for key in ROUTE_KEYS:
             if param(key):
                 body[key] = param(key)
+        game_date, game_minute = param("gameDate"), param("gameMinute")
+        if game_date is not None or game_minute is not None:
+            if game_date is None or game_minute is None:
+                raise ValueError("Expected both gameDate and gameMinute")
+            body["gameClock"] = {"date": game_date, "minute": float(game_minute)}
         if param("allowedTravelModes"):
             body["transitPreferences"] = {"allowedTravelModes": param("allowedTravelModes").upper().split(",")}
-        if param("avoidFerries") in ("1", "true"):
-            body["routeModifiers"] = {"avoidFerries": True}
+        modifiers = {key: True for key in ("avoidFerries", "allowBoat", "allowBicycle", "allowHelicopter", "allowPlane")
+                     if param(key) in ("1", "true")}
+        if modifiers:
+            body["routeModifiers"] = modifiers
     for key in ("origin", "destination"):
         if not isinstance(body.get(key), list) or len(body[key]) != 2:
             raise ValueError(f"Expected {key} as [x, y]")
-    if str(body.get("travelMode", "DRIVE")).upper() not in ("DRIVE", "WALK", "TRANSIT"):
-        raise ValueError("travelMode must be DRIVE, WALK or TRANSIT")
+    if str(body.get("travelMode", "DRIVE")).upper() not in ("DRIVE", "WALK", "TRANSIT", "MULTIMODAL"):
+        raise ValueError("travelMode must be DRIVE, WALK, TRANSIT or MULTIMODAL")
     return respond(GEO.compute_routes(body))
 
 

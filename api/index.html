@@ -343,17 +343,21 @@ plus_code                    address component only: K8+Q13W9</code></pre></p>
             <p><pre><code>origin              x,y
 destination         x,y
 intermediates       x,y|x,y|... (stops along the way)
-travelMode          DRIVE (default), WALK or TRANSIT
-allowedTravelModes  for TRANSIT: BUS, RAIL, SUBWAY, TRAIN, FERRY (comma-separated, default all)
+travelMode          DRIVE (default), WALK, TRANSIT or MULTIMODAL
+allowedTravelModes  for TRANSIT or MULTIMODAL: BUS, RAIL, SUBWAY, TRAIN, FERRY (comma-separated, default all)
 avoidFerries        1: no ferries
 allowBoat           1: consider a private boat connection
 allowBicycle        1: consider cycling on bike lanes and off-road land
 allowHelicopter     1: consider a helicopter connection
 allowPlane          1: consider a fixed-wing connection
 departureTime       milliseconds or ISO 8601 (default: now)
-timeType            real (default) or game: durations and times in real-life or in-game time</code></pre></p>
+timeType            real (default) or game: legacy mean-minute scaling
+gameDate            optional seasonal date in MM-DD format (for example 02-07)
+gameMinute          optional minutes past midnight on gameDate (for example 600)</code></pre></p>
             <p>The same request can also be sent as HTTP/POST with a JSON body, as in Google's Routes API (<code>transitPreferences.allowedTravelModes</code>, <code>routeModifiers.avoidFerries</code>, <code>routeModifiers.allowBoat</code>, <code>routeModifiers.allowBicycle</code>, <code>routeModifiers.allowHelicopter</code>, <code>routeModifiers.allowPlane</code>).</p>
-            <p>A route has one leg per stop, and a leg has one step per stretch of road or ride. Standard steps include <code>DRIVE</code>, <code>WALK</code>, <code>BICYCLE</code>, <code>SWIM</code>, and <code>TRANSIT</code>; transit steps have <code>transitDetails</code> (line, stops, departure and arrival). Waiting for a bus or train shows as the gap between one step's <code>endTime</code> and the next one's <code>startTime</code>. Polylines are lists of points (shortened above).</p>
+            <p>To request the variable seasonal clock, pass <code>gameDate</code> and <code>gameMinute</code> on GET or <code>"gameClock": {"date": "02-07", "minute": 600}</code> on POST. The response adds <code>gameClock</code> values with elapsed in-game minutes for the route and each step. These use the route geometry and solar-zone boundaries. The standard timestamps and durations keep their existing meaning. Passenger boarding uses precomputed vehicle positions from the 10:00 game-clock initialization. In game-clock mode, the selected seasonal date determines the simulation rates. For requests without a seasonal date, the simulation uses February 7.</p>
+            <p><code>MULTIMODAL</code> compares driving with walking and the enabled transit and optional modes. In a POST request, pass an empty <code>transitPreferences.allowedTravelModes</code> list to disable scheduled transit.</p>
+            <p>A route has one leg per stop, and a leg has one step per stretch of road or ride. Standard steps include <code>DRIVE</code>, <code>WALK</code>, <code>BICYCLE</code>, <code>SWIM</code>, and <code>TRANSIT</code>; transit steps have <code>transitDetails</code> (line, stops, departure and arrival). A route can board a bus or train that is already dwelling at the platform. Waiting for departure shows as the gap between one step's <code>endTime</code> and the next one's <code>startTime</code>. Polylines are lists of points (shortened above).</p>
             <p>Optional flight modes compare an end-to-end flight, including ground access, with the surface route. Flying steps use <code>HELICOPTER</code> or <code>PLANE</code>. Their <code>aviationDetails</code> include <code>action</code>, <code>departurePoint</code>, and <code>arrivalPoint</code>, plus <code>runway</code> for a takeoff or landing and <code>heading</code> for fixed-wing cruise. Helicopters fly at 150 mph. Fixed-wing flights use 200 mph in the air and 100 mph on the runway. Routes avoid the configured no-fly polygons. Elevated helipad access uses a modeled walking link with a slope penalty.</p>
             <p>Boat steps use <code>BOAT</code> and may include <code>waterBodyName</code>. Private boats and scheduled ferry access are independently controlled.</p>
             <p>In-game time is based on the Leonida Mean Minute, which corresponds to 5 seconds of real-life time.</p>

@@ -11,10 +11,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#ffffff">
     <title>leonida.gtadb.org</title>
-    <link rel="icon" href="https://gtadb.org/images/iconLeonida.png">
+    <link rel="icon" href="index.png">
     <link rel="stylesheet" href="maps/maps.css?v=4">
     <link rel="stylesheet" href="maps/maps3d.css">
-    <link rel="stylesheet" href="index.css?v=101">
+    <link rel="stylesheet" href="index.css?v=111">
 </head>
 <body>
     <svg id="routeOverlay" aria-hidden="true">
@@ -42,7 +42,7 @@
                     <input id="searchInput" type="search" placeholder="Find" autocomplete="off">
                     <span id="categoryCount" class="category-count" hidden></span>
                 </div>
-                <button id="searchClearButton" class="quiet icon-button" data-icon="Close" type="button" aria-label="Clear selection" title="ESC" hidden></button>
+                <button id="searchClearButton" class="quiet icon-button" data-icon="Close" type="button" aria-label="Clear selection" title="ESC – Close" hidden></button>
             </div>
             <div id="searchResults" class="search-results" hidden></div>
         </div>
@@ -61,20 +61,37 @@
         <section id="directions" hidden>
             <div class="section-heading">
                 <h2>Directions</h2>
-                <button id="clearButton" class="quiet icon-button" data-icon="Close" type="button" aria-label="Back to selected place" title="ESC"></button>
+                <button id="clearButton" class="quiet icon-button" data-icon="Close" type="button" aria-label="Back to selected place" title="ESC – Close"></button>
             </div>
             <div id="routeImages" class="route-images" hidden></div>
             <div id="waypointFields" class="waypoint-fields"></div>
             <div class="direction-actions">
                 <div class="transport-modes" role="group" aria-label="Transport modes">
+                    <button class="quiet icon-button" type="button" data-preference="bicycle" data-icon="Bicycle" aria-label="Bicycle" title="Bicycle"></button>
                     <button class="quiet icon-button" type="button" data-preference="car" data-icon="Car" aria-label="Car" title="Car"></button>
                     <button class="quiet icon-button" type="button" data-preference="bus" data-icon="Bus" aria-label="Bus" title="Bus"></button>
                     <button class="quiet icon-button" type="button" data-preference="train" data-icon="Train" aria-label="Train and metro" title="Train &amp; Metro"></button>
                     <button class="quiet icon-button" type="button" data-preference="ferry" data-icon="Ferry" aria-label="Ferry" title="Ferry"></button>
-                    <button class="quiet icon-button" type="button" data-icon="Plane" aria-label="Plane" disabled></button>
+                    <button class="quiet icon-button" type="button" data-preference="boat" data-icon="Boat" aria-label="Boat" title="Boat"></button>
+                    <button class="quiet icon-button" type="button" data-preference="helicopter" data-icon="Helicopter" aria-label="Helicopter" title="Helicopter"></button>
+                    <button class="quiet icon-button" type="button" data-preference="plane" data-icon="Plane" aria-label="Plane" title="Plane"></button>
                 </div>
                 <button id="addStopButton" type="button" hidden>Add stop</button>
-                <button id="reverseButton" class="quiet icon-button" data-icon="Reverse" type="button" aria-label="Reverse" title="R" disabled></button>
+                <button id="reverseButton" class="quiet icon-button" data-icon="Reverse" type="button" aria-label="Reverse" title="R – Reverse" disabled></button>
+            </div>
+            <div id="routeSchedule" hidden>
+                <div class="schedule-select schedule-mode">
+                    <select id="routeTimeMode" class="quiet" aria-label="Directions time mode">
+                        <option value="depart">Depart at</option>
+                        <option value="arrive">Arrive by</option>
+                    </select>
+                </div>
+                <div class="schedule-select schedule-date">
+                    <select id="routeDate" class="quiet" aria-label="In-game date" hidden></select>
+                </div>
+                <div class="schedule-select schedule-time">
+                    <select id="routeTime" class="quiet" aria-label="Departure time"></select>
+                </div>
             </div>
             <div class="itinerary-scroll">
                 <div id="itinerary" class="itinerary"></div>
@@ -90,6 +107,8 @@
             <div class="segmented" data-preference="style" role="group" aria-labelledby="styleLabel"><button type="button" data-value="Terrain">Terrain</button><button type="button" data-value="Satellite">Satellite</button></div>
             <label id="gridLabel">Grid</label>
             <div class="segmented" data-preference="grid" role="group" aria-labelledby="gridLabel"><button type="button" data-value="off">Off</button><button type="button" data-value="on">On</button></div>
+            <label id="timeZonesLabel">Time zones</label>
+            <div class="segmented" data-preference="timeZones" role="group" aria-labelledby="timeZonesLabel"><button type="button" data-value="off">Off</button><button type="button" data-value="on">On</button></div>
             <label>Map view</label>
             <div class="segmented" data-preference="view"><button data-value="2d">2D</button><button data-value="3d">3D</button></div>
             <label>3D buildings</label>
@@ -109,7 +128,7 @@
                         <tr><td>CLICK</td><td>Select</td></tr>
                         <tr><td>ESC</td><td>Deselect</td></tr>
                         <tr><td>,</td><td>Settings</td></tr>
-                        <tr><td>0 1 2 3 4 5 6 7</td><td>Set zoom level</td></tr>
+                        <tr><td>0 1 2 3 4 5 6 7 8 9</td><td>Set zoom level</td></tr>
                         <tr><td>&minus;</td><td>Zoom out</td></tr>
                         <tr><td>=</td><td>Zoom in</td></tr>
                         <tr><td>WHEEL</td><td>Zoom</td></tr>
@@ -119,6 +138,8 @@
                         <tr data-shortcut-map="3d"><td>↑ ↓</td><td>Pitch</td></tr>
                         <tr><td>DRAG</td><td>Move</td></tr>
                         <tr data-shortcut-map="3d"><td>CMD+DRAG</td><td>Rotate</td></tr>
+                        <tr data-shortcut-map="3d"><td>CTRL+DRAG</td><td>Rotate</td></tr>
+                        <tr data-shortcut-map="3d"><td>SHIFT+DRAG</td><td>Rotate</td></tr>
                     </tbody>
                 </table>
             </section>
@@ -140,7 +161,7 @@
             <div class="photo-controls">
                 <button id="previousPhotoButton" class="quiet icon-button" data-icon="Previous" type="button" aria-label="Previous photo" hidden></button>
                 <button id="nextPhotoButton" class="quiet icon-button" data-icon="Next" type="button" aria-label="Next photo" hidden></button>
-                <button id="closePhotoButton" class="quiet icon-button" data-icon="Close" type="button" aria-label="Close photo"></button>
+                <button id="closePhotoButton" class="quiet icon-button" data-icon="Close" type="button" aria-label="Close photo" title="ESC – Close"></button>
             </div>
         </header>
         <div class="expanded-photo-frame">
@@ -153,8 +174,8 @@
 
     <script>var gtadb = window.gtadb || {}; window.gtadb = gtadb;</script>
     <script src="maps/maps2d.js?v=1"></script>
-    <script src="maps/maps.js?v=16"></script>
-    <script src="maps/maps3d.js?v=36"></script>
-    <script src="index.js?v=154"></script>
+    <script src="maps/maps.js?v=17"></script>
+    <script src="maps/maps3d.js?v=37"></script>
+    <script src="index.js?v=193"></script>
 </body>
 </html>

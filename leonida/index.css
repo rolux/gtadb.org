@@ -1,7 +1,10 @@
 :root {
     color-scheme: light;
     --accent: #ff40ff;
-    --walk-swim-color: #ff80ff;
+    --walk-color: #ffc0ff;
+    --bicycle-color: #ff80ff;
+    --swim-color: #c0c0ff;
+    --boat-color: #8080ff;
     --category-enterable: #80c0ff;
     --category-other: #ff8080;
     --accent-dark: #b000b0;
@@ -10,7 +13,9 @@
     --border: #d9d9de;
     --ink: #19191d;
     --muted: #6d6d76;
-    --panel-width: 360px;
+    --transport-gap: 8px;
+    --panel-inner-width: calc(9 * var(--control-size) + 8 * var(--transport-gap));
+    --panel-width: calc(var(--panel-inner-width) + 2 * var(--panel-padding) + 2px);
     --panel-margin: 16px;
     --panel-padding: 16px;
     --panel-radius: var(--control-radius);
@@ -54,7 +59,13 @@ button { cursor: pointer; -webkit-user-select: none; user-select: none; }
 
 #map { position: fixed; inset: 0; }
 #markers { z-index: 5; }
-.gpu-tiles, .map-grid, .selection-boundary, .place-labels { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.gpu-tiles, .map-grid, .restricted-airspace, .selection-boundary, .place-labels { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+:is(.restricted-airspace, .selection-boundary) > path {
+    stroke-width: 4px;
+    stroke-dasharray: 0 5;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
 .gpu-tiles.grayscale { filter: grayscale(1); }
 
 #categoryMarkers, #selectedPlaceMarkers {
@@ -119,7 +130,7 @@ button { cursor: pointer; -webkit-user-select: none; user-select: none; }
     height: 100%;
     pointer-events: none;
 }
-#routeOverlay[hidden] { display: none; }
+#routeOverlay[hidden], .restricted-airspace[hidden] { display: none; }
 #routeSegments path {
     fill: none;
     stroke: var(--segment-color, var(--accent));
@@ -246,7 +257,7 @@ input[type="search"] {
     outline: none;
     background: white;
 }
-input[type="search"]:focus { border-color: #a0a0a8; }
+input[type="search"]:focus, .schedule-select select:focus { border-color: #a0a0a8; }
 .search:has(> .search-results:not([hidden])) .search-input-row,
 .waypoint-input:has(> .search-results:not([hidden])) > input {
     border-radius: var(--control-radius) var(--control-radius) 0 0;
@@ -346,11 +357,11 @@ input[type="search"]:focus { border-color: #a0a0a8; }
 .selection-image.empty { color: transparent; }
 .selection-image[hidden] { display: none; }
 .selection-address { margin: 0 0 8px; padding-inline: 4px; color: var(--muted); font-size: 14px; line-height: 1.4; }
-.direction-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.direction-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--transport-gap); margin-top: 8px; }
 .direction-actions button { min-height: var(--control-size); }
 .direction-actions button:disabled { cursor: default; }
 .direction-actions button:disabled img { opacity: .5; }
-.transport-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-end: auto; }
+.transport-modes { display: flex; flex-wrap: wrap; gap: var(--transport-gap); margin-inline-end: auto; }
 .waypoint-fields { display: grid; gap: 8px; margin-top: 8px; }
 .waypoint-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; align-items: center; }
 .waypoint-field:has(> .waypoint-control:not([hidden])) {
@@ -388,6 +399,7 @@ input[type="search"]:focus { border-color: #a0a0a8; }
     height: var(--button-icon-size);
     pointer-events: none;
 }
+.transport-modes [data-icon="Bicycle"] img { filter: brightness(0); }
 .transport-modes .selected img { filter: brightness(0) invert(1); }
 .route-images {
     display: grid;
@@ -440,7 +452,7 @@ input[type="search"]:focus { border-color: #a0a0a8; }
     position: absolute;
     right: var(--panel-padding);
     bottom: var(--panel-padding);
-    width: min(calc(var(--panel-width) - 2 * var(--panel-padding)), 25%);
+    width: min(var(--panel-inner-width), 25%);
     aspect-ratio: 16 / 9;
     border-radius: var(--control-radius);
     border: 1px solid rgba(25, 25, 29, .22);
@@ -505,9 +517,6 @@ input[type="search"]:focus { border-color: #a0a0a8; }
     width: 2px;
     background: var(--rail-color);
 }
-:is(.walk-swim, .itinerary-endpoint:has(+ .walk-swim), .walk-swim + .itinerary-terminal:last-child) {
-    --segment-color: var(--walk-swim-color);
-}
 .itinerary-endpoint .itinerary-rail::after {
     content: "";
     position: absolute;
@@ -520,6 +529,7 @@ input[type="search"]:focus { border-color: #a0a0a8; }
     border-radius: 50%;
     background: white;
 }
+.itinerary-flight-terminal { --transit-text: #000; }
 .itinerary-terminal .itinerary-rail::after {
     box-sizing: border-box;
     width: 11px;
@@ -533,6 +543,37 @@ input[type="search"]:focus { border-color: #a0a0a8; }
 #itinerary .itinerary-line:hover, #itinerary .itinerary-line:focus-visible { background: var(--hover); }
 #itinerary .itinerary-line.selected { color: white; background: var(--selected); }
 #itinerary .itinerary-line.selected .itinerary-rail { --rail-color: white; }
+#routeSchedule:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(9, var(--control-size));
+    gap: var(--transport-gap);
+    margin-block: var(--transport-gap);
+}
+.schedule-select { position: relative; }
+.schedule-mode { grid-column: 1 / span 3; }
+.schedule-date, .schedule-time { grid-column: 4 / span 5; }
+.schedule-select:has(select[hidden]) { display: none; }
+.schedule-select select {
+    appearance: none;
+    width: 100%;
+    height: var(--control-size);
+    padding: 0 25px 0 8px;
+    font: inherit;
+    cursor: pointer;
+}
+.schedule-select::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    width: 5px;
+    height: 5px;
+    box-sizing: border-box;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+}
 #routeStatus { margin: 8px 0 0; padding-inline: 4px; color: var(--ink); font-size: 14px; line-height: 1.4; }
 footer {
     /* the text is centered between the line and the bottom edge of the panel (its padding included) */

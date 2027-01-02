@@ -1816,7 +1816,7 @@ gtadb.Map3D = function(options) {
             lastX = moveEvent.clientX;
             lastY = moveEvent.clientY;
             const changed = applyNavigationChange(function() {
-                if (moveEvent.metaKey || moveEvent.ctrlKey) {
+                if (moveEvent.metaKey || moveEvent.ctrlKey || moveEvent.shiftKey) {
                     self.yaw -= dx * 0.006;
                     self.pitch += dy * 0.004;
                     dragGround = groundPoint(moveEvent.clientX, moveEvent.clientY);
@@ -1928,7 +1928,7 @@ gtadb.Map3D = function(options) {
         if (!self.focused || event.altKey || event.ctrlKey || event.metaKey) return;
         const active = document.activeElement;
         if (active && active.matches("input, textarea, [contenteditable]")) return;
-        if ("01234567".includes(event.key)) {
+        if (/^[0-9]$/.test(event.key)) {
             that.setTarget(self.target[0], -self.target[2], Number(event.key), true);
         } else if ([
             "-", "=", "w", "a", "s", "d", "q", "e",
@@ -1960,6 +1960,9 @@ gtadb.Map3D = function(options) {
     document.addEventListener("keydown", self.onKeydown);
     document.addEventListener("keyup", self.onKeyup);
     self.element.addEventListener("mousedown", self.onMousedown);
+    self.element.addEventListener("contextmenu", function(event) {
+        if (event.ctrlKey) event.preventDefault();
+    });
     self.element.addEventListener("mouseleave", self.onMouseleave);
     self.element.addEventListener("mousemove", self.onMousemove);
     self.element.addEventListener("wheel", self.onWheel, {passive: false});

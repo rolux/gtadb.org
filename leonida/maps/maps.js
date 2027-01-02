@@ -1323,7 +1323,7 @@ gtadb.Maps = function(options) {
             return
         }
 
-        if ("01234567".includes(e.key) && self.mapMode == "gta") {
+        if (/^[0-9]$/.test(e.key) && self.mapMode == "gta") {
             self.setTarget(self.targetX, self.targetY, parseInt(e.key))
         } else if ([
             "-", "=", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"

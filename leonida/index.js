@@ -9,7 +9,8 @@
     const SELECTED_COLOR = "0080ff";
     const categoryStyle = getComputedStyle(document.documentElement);
     const ACCENT_COLOR = categoryStyle.getPropertyValue("--accent").trim();
-    const WALK_SWIM_COLOR = categoryStyle.getPropertyValue("--walk-swim-color").trim();
+    const ROUTE_MODE_COLORS = Object.fromEntries(["walk", "swim", "bicycle", "boat"].map(mode =>
+        [mode, categoryStyle.getPropertyValue(`--${mode}-color`).trim()]));
     const MARKER_COLOR = ACCENT_COLOR.slice(1);
     const ENTERABLE_COLOR = categoryStyle.getPropertyValue("--category-enterable").trim();
     const OTHER_CATEGORY_COLOR = categoryStyle.getPropertyValue("--category-other").trim();
@@ -35,7 +36,7 @@
         "photoViewer", "alternatePhotoButton", "alternatePhoto", "preferences",
         "preferencesButton", "previousPhotoButton",
         "reverseButton", "routeDots",
-        "routeImages", "routeOverlay", "routeSegments", "routeStatus", "searchClearButton", "searchInput", "searchResults",
+        "routeImages", "routeOverlay", "routeSegments", "routeStatus", "routeSchedule", "routeTimeMode", "routeDate", "routeTime", "searchClearButton", "searchInput", "searchResults",
         "searchView", "selectionAddress", "selectionCard", "selectionImage", "selectionName", "waypointFields",
     ].map(id => [id, document.getElementById(id)]));
     const transportButtons = document.querySelectorAll(".transport-modes button[data-preference]");
@@ -45,9 +46,10 @@
         route: null, routePlaces: [], pendingRoutePlaces: [], routing: false, selected: null, selectedWaypoint: null,
         syncedDimension: null, syncedRoute: null, waypoints: [],
         transitColors: {},
+        schedule: {date: "02-07", mode: "depart", value: null, departureBase: null, arrivalBase: null, estimate: null, key: ""},
         geoReady: false, pointerInPanel: false, mapPointerStart: null, preferencesOpen: false,
         gridPreview: LOCAL && new URLSearchParams(location.search).get("grid") === "on",
-        preferences: {grid: "off", buildings: "wireframes", view: "2d", buildingVisibility: "off", style: "Terrain", distance: "miles", duration: "real-life", car: true, bus: false, train: false, ferry: true, ...DEFAULT_VIEW},
+        preferences: {grid: "off", timeZones: "off", buildings: "wireframes", view: "2d", buildingVisibility: "off", style: "Terrain", distance: "miles", duration: "real-life", car: true, bicycle: false, bus: false, train: false, ferry: false, boat: false, helicopter: false, plane: false, ...DEFAULT_VIEW},
         selectedStep: null,
         syncedSelectedStep: null,
     };
@@ -84,7 +86,7 @@
     }
 
     function formatDuration(seconds) {
-        const rounded = Math.max(1, Math.round(seconds * (state.preferences.duration === "in-game" ? 12 : 1)));
+        const rounded = Math.max(1, Math.round(seconds));
         const hours = Math.floor(rounded / 3600);
         const minutes = Math.floor(rounded % 3600 / 60);
         const remainder = rounded % 60;
@@ -375,6 +377,17 @@
         return state.gridPreview ? "on" : state.preferences.grid;
     }
 
+    const SOLAR_BOUNDARIES = [
+        [6439.714, "February 7, 6:00 PM"],
+        [-4124.649, "March 5, 6:30 AM"],
+        [8809.634, "March 31, 7:30 PM"],
+        [7775.872, "April 29, 7:45 PM"],
+    ];
+
+    function gridLineWidth(pixelsPerMeter) {
+        return Math.max(0.75, Math.min(2, pixelsPerMeter));
+    }
+
     function addMapGrid(map) {
         const cellCount = 26;
         const cellMeters = 1000;
@@ -390,8 +403,9 @@
 
         function draw() {
             const view = map.get();
-            const opacity = 0.5 * clamp((view.z - 1.5) / 0.5);
-            canvas.hidden = opacity === 0 || gridVisibility() !== "on" || view.dimension !== "2d" || view.mapMode !== "gta";
+            const gridOpacity = gridVisibility() === "on" ? 0.5 * clamp((view.z - 1.5) / 0.5) : 0;
+            const solarOpacity = state.preferences.timeZones === "on" ? clamp((view.z - 3.5) / 0.5) : 0;
+            canvas.hidden = (gridOpacity === 0 && solarOpacity === 0) || view.dimension !== "2d" || view.mapMode !== "gta";
             if (canvas.hidden) return;
             const width = map.element.clientWidth;
             const height = map.element.clientHeight;
@@ -405,35 +419,56 @@
 
             const [[left, bottom], [right, top]] = map.projectPoints([[-extent, -extent], [extent, extent]]);
             const step = (right - left) / cellCount;
-            context.lineWidth = Math.max(0.75, Math.min(2, step / cellMeters));
-            context.globalAlpha = opacity;
-            context.strokeStyle = "white";
-            context.beginPath();
-            for (let i = 0; i <= cellCount; i++) {
-                const x = left + i * step;
-                const y = bottom - i * step;
-                context.moveTo(x, top);
-                context.lineTo(x, bottom);
-                context.moveTo(left, y);
-                context.lineTo(right, y);
-            }
-            context.stroke();
-
-            context.font = `700 ${labelSize}px "Google Sans", sans-serif`;
+            context.lineWidth = gridLineWidth(step / cellMeters);
+            const maxLabelWidth = step - 2 * margin;
             context.textAlign = "left";
             context.textBaseline = "bottom";
-            context.fillStyle = "white";
-            const maxLabelWidth = step - 2 * margin;
-            for (let row = 0; row < cellCount; row++) {
-                const y = bottom - row * step - margin;
-                if (y < 0 || y > height + labelSize) continue;
+            if (gridOpacity > 0) {
+                context.globalAlpha = gridOpacity;
+                context.strokeStyle = "white";
+                context.beginPath();
+                for (let i = 0; i <= cellCount; i++) {
+                    const x = left + i * step;
+                    const y = bottom - i * step;
+                    context.moveTo(x, top);
+                    context.lineTo(x, bottom);
+                    context.moveTo(left, y);
+                    context.lineTo(right, y);
+                }
+                context.stroke();
+
+                context.font = `700 ${labelSize}px "Google Sans", sans-serif`;
+                context.fillStyle = "white";
+                for (let row = 0; row < cellCount; row++) {
+                    const y = bottom - row * step - margin;
+                    if (y < 0 || y > height + labelSize) continue;
+                    for (let column = 0; column < cellCount; column++) {
+                        const x = left + column * step + margin;
+                        if (x < -maxLabelWidth || x > width) continue;
+                        const text = `${String.fromCharCode(65 + column)}${row + 1}`;
+                        context.fillText(text, x, y, maxLabelWidth);
+                    }
+                }
+            }
+
+            if (solarOpacity === 0) return;
+            const solarPoints = map.projectPoints(SOLAR_BOUNDARIES.map(([y]) => [0, y]));
+            context.globalAlpha = solarOpacity;
+            context.font = `400 ${labelSize}px "Google Sans", sans-serif`;
+            context.strokeStyle = context.fillStyle = "#ffa040";
+            context.beginPath();
+            for (const [i, [, y]] of solarPoints.entries()) {
+                if (y < 0 || y > height + margin + labelSize) continue;
+                context.moveTo(left, y);
+                context.lineTo(right, y);
+                const text = SOLAR_BOUNDARIES[i][1];
                 for (let column = 0; column < cellCount; column++) {
                     const x = left + column * step + margin;
                     if (x < -maxLabelWidth || x > width) continue;
-                    const text = `${String.fromCharCode(65 + column)}${row + 1}`;
-                    context.fillText(text, x, y, maxLabelWidth);
+                    context.fillText(text, x, y - margin, maxLabelWidth);
                 }
             }
+            context.stroke();
         }
 
         map.addEventListener("maprender", draw);
@@ -491,6 +526,49 @@
         return paths.join(" ");
     }
 
+    function addRestrictedAirspace(map) {
+        const layer = document.createElementNS(NS, "svg");
+        layer.classList.add("restricted-airspace");
+        layer.setAttribute("aria-hidden", "true");
+        layer.setAttribute("hidden", "");
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("fill", "#ff0000");
+        path.setAttribute("fill-opacity", "0.2");
+        path.setAttribute("stroke", "#ff0000");
+        layer.append(path);
+        map.element.insertBefore(layer, map.element.querySelector("#markers"));
+
+        let loaded = false;
+        let requested = false;
+        function draw() {
+            const view = map.get();
+            const flightDisplayed = state.route?.points.length > 0
+                && state.route.steps.some(step => step.mode === "helicopter" || step.mode === "plane");
+            const visible = flightDisplayed && view.dimension === "2d" && view.mapMode === "gta";
+            layer.toggleAttribute("hidden", !visible || !loaded);
+            if (!visible) return;
+            if (!requested) {
+                requested = true;
+                fetch("data/restricted_airspace.json?v=2").then(response => {
+                    if (!response.ok) throw new Error(`Restricted airspace: HTTP ${response.status}`);
+                    return response.json();
+                }).then(({zones}) => {
+                    const outline = zones.flatMap(zone => zone.rings).map(ring => "M" + ring.map(point => point.join(",")).join("L") + "Z");
+                    path.setAttribute("d", outline.join(" "));
+                    loaded = true;
+                    draw();
+                }).catch(error => console.warn("Could not load restricted airspace", error));
+            }
+            if (!loaded) return;
+            const [[x, y], [east, north]] = map.projectPoints([[0, 0], [1, 1]]);
+            path.setAttribute("transform", `matrix(${east - x} 0 0 ${north - y} ${x} ${y})`);
+        }
+
+        map.addEventListener("maprender", draw);
+        map.addEventListener("mapmodechange", draw);
+        return draw;
+    }
+
     function addSelectionBoundaries(map) {
         const layer = document.createElementNS(NS, "svg");
         layer.classList.add("selection-boundary");
@@ -499,10 +577,6 @@
         const path = document.createElementNS(NS, "path");
         path.setAttribute("fill", "none");
         path.setAttribute("stroke", ACCENT_COLOR);
-        path.setAttribute("stroke-width", "4");
-        path.setAttribute("stroke-dasharray", "0 5");
-        path.setAttribute("stroke-linecap", "round");
-        path.setAttribute("vector-effect", "non-scaling-stroke");
         layer.append(path);
         map.element.insertBefore(layer, map.element.querySelector("#markers"));
         let selection = "";
@@ -659,8 +733,11 @@
         const primary = [], nearby = [];
         if (!routes?.roads) return {primary, nearby};
         const {classes, names, roads} = routes;
+        const waterIndex = routes.node_flags.indexOf("PNF_WaterNode");
+        const waterBit = waterIndex < 0 ? 0 : 1 << waterIndex;
         const byName = new Map();
         for (const [ids, classId, nameId] of roads.ways) {
+            if (roads.nodes[ids[0]][3] & waterBit) continue;
             const name = names[nameId];
             if (!name || /unknown/i.test(name) || classes[classId] === "train_track") continue;
             if (!byName.has(name)) byName.set(name, []);
@@ -958,6 +1035,7 @@
         });
         document.getElementById("markers").append(elements.categoryMarkers, elements.routeOverlay, elements.selectedPlaceMarkers);
         state.redrawGrid = addMapGrid(state.map);
+        state.redrawRestrictedAirspace = addRestrictedAirspace(state.map);
         state.updateSelectionBoundaries = addSelectionBoundaries(state.map);
         addPlaceLabels(state.map);
         elements.routeOverlay.addEventListener("mousedown", function(event) { event.stopPropagation(); });
@@ -1247,10 +1325,11 @@
         };
     }
 
-    function populateResults(input, container, onSelect, includeCategories = false) {
-        const query = input.value;
-        const items = [...(includeCategories ? categorySuggestions(query) : []),
-            ...(query.trim() ? state.geo.search(query.trim(), 10) : [])].slice(0, 10);
+    function populateResults(input, container, onSelect, includeCategories = false, excluded = []) {
+        const query = input.value.trim();
+        const places = query ? state.geo.search(query, 10 + excluded.length) : [];
+        const items = [...(includeCategories ? categorySuggestions(input.value) : []),
+            ...places.filter(place => !excluded.some(neighbor => sameWaypoint(neighbor, place)))].slice(0, 10);
         renderResults(items, input, container, onSelect);
     }
 
@@ -1267,6 +1346,17 @@
     }
 
     function bindSuggestions(input, container) {
+        input.addEventListener("focus", () => input.select());
+        // A pointer click places the caret after focus fires. Select again only
+        // on the click that focused the field so later clicks can move the caret.
+        let focusClick = false;
+        input.addEventListener("pointerdown", () => {
+            focusClick = document.activeElement !== input;
+        });
+        input.addEventListener("click", event => {
+            if (focusClick && event.detail === 1) input.select();
+            focusClick = false;
+        });
         input.setAttribute("role", "combobox");
         input.setAttribute("aria-autocomplete", "list");
         input.setAttribute("aria-controls", container.id);
@@ -1398,6 +1488,8 @@
         if (!state.selected) return;
         state.routing = true;
         if (state.pointerInPanel) renderHoverInfo();
+        state.schedule = {date: state.schedule.date, mode: "depart", value: null, departureBase: null, arrivalBase: null, estimate: null, key: ""};
+        elements.routeSchedule.hidden = true;
         state.waypoints = [state.selected, null];
         state.selected = null;
         state.activeWaypoint = 1;
@@ -1414,6 +1506,15 @@
         if (index === 0) return "Start";
         if (index === state.waypoints.length - 1) return "Destination";
         return "via";
+    }
+
+    function adjacentWaypoints(index) {
+        return [state.waypoints[index - 1], state.waypoints[index + 1]].filter(Boolean);
+    }
+
+    function sameWaypoint(first, second) {
+        return first.id === second.id || (first.point && second.point
+            && first.point[0] === second.point[0] && first.point[1] === second.point[1]);
     }
 
     function renderWaypointFields(focusIndex = null) {
@@ -1435,7 +1536,9 @@
             results.id = "waypointResults-" + index;
             results.hidden = true;
             bindSuggestions(input, results);
-            input.addEventListener("focus", () => { state.activeWaypoint = index; });
+            input.addEventListener("focus", () => {
+                state.activeWaypoint = index;
+            });
             input.addEventListener("input", () => {
                 if (state.waypoints[index] && input.value !== displayPlace(state.waypoints[index])) {
                     state.waypoints[index] = null;
@@ -1446,7 +1549,7 @@
                 }
                 populateResults(input, results, function(selected) {
                     setWaypoint(index, selected, true);
-                });
+                }, false, adjacentWaypoints(index));
             });
             const remove = document.createElement("button");
             remove.type = "button";
@@ -1479,6 +1582,7 @@
     }
 
     function setWaypoint(index, place, pan = false) {
+        if (adjacentWaypoints(index).some(neighbor => sameWaypoint(neighbor, place))) return;
         state.circlePlaces.delete(place.id);
         const preserveRoute = Boolean(state.route);
         if (!preserveRoute) invalidateRoute();
@@ -1638,6 +1742,7 @@
         elements.routeSegments.replaceChildren();
         elements.routeDots.replaceChildren();
         state.map?.set({paths: []});
+        state.redrawRestrictedAirspace?.();
         renderItinerary();
     }
 
@@ -1650,9 +1755,10 @@
 
     // routes are computed in the browser (route-worker.js: gtageolib on the pruned network, the same code
     // as api.gtadb.org/routes), so they are there at once
-    const worker = new Worker("route-worker.js?v=28");
+    const worker = new Worker("route-worker.js?v=43");
     const pendingRoutes = new Map();
     let routeCounter = 0;
+    let workerQueue = Promise.resolve();
     const workerReady = new Promise(function(resolve, reject) {
         worker.addEventListener("message", function listen(event) {
             if (event.data.type === "ready") resolve();
@@ -1670,19 +1776,27 @@
     });
     worker.postMessage({type: "init", geolib: new URL(GEOLIB, location.href).href});
 
-    async function computeRoutes(body) {
-        await workerReady;
-        const id = ++routeCounter;
-        return new Promise(function(resolve, reject) {
-            pendingRoutes.set(id, {resolve, reject});
-            worker.postMessage({type: "route", id, request: body});
+    function computeRoutes(body, request) {
+        const job = workerQueue.then(async () => {
+            if (request !== state.request) return null;
+            await workerReady;
+            if (request !== state.request) return null;
+            const id = ++routeCounter;
+            return new Promise(function(resolve, reject) {
+                pendingRoutes.set(id, {resolve, reject});
+                worker.postMessage({type: "route", id, request: body});
+            });
         });
+        // Leave at most one obsolete calculation in the worker after a settings change.
+        workerQueue = job.catch(() => {});
+        return job;
     }
 
     // "9:41 PM": the user's own clock (real life), or departure + the in-game duration (in-game)
     function formatClock(secondsAfterDeparture) {
-        const factor = state.preferences.duration === "in-game" ? 12 : 1;
-        return new Date(state.route.departure + secondsAfterDeparture * 1000 * factor)
+        const gameMinute = state.route.gameMinutes.get(secondsAfterDeparture);
+        if (Number.isFinite(gameMinute)) return scheduleLabel(gameMinute, true);
+        return new Date(state.route.departure + secondsAfterDeparture * 1000)
             .toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", hour12: true});
     }
 
@@ -1702,17 +1816,26 @@
         return parseFloat(duration) || 0;
     }
 
+    function bearingDegrees(start, end) {
+        return (Math.atan2(end[0] - start[0], end[1] - start[1]) * 180 / Math.PI + 360) % 360;
+    }
+
     function bearing(start, end) {
-        const angle = Math.atan2(end[0] - start[0], end[1] - start[1]) * 180 / Math.PI;
+        const angle = bearingDegrees(start, end);
         const directions = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
-        return directions[Math.round((angle + 360) / 45) % 8];
+        return directions[Math.round(angle / 45) % 8];
     }
 
     // a route of the Routes API as the itinerary: steps (waits from the gaps before transit steps),
     // points, dots (where the mode changes), stops (after which step a waypoint is passed)
     function itineraryFromRoute(route) {
         const result = {points: route.polyline.points, dots: [], steps: [], stops: [],
-            meters: route.distanceMeters, seconds: seconds(route.duration)};
+            meters: route.distanceMeters, seconds: seconds(route.duration), gameMinutes: new Map()};
+        if (route.gameClock) {
+            result.gameMinutes.set(0, route.gameClock.startMinute);
+            result.gameMinutes.set(result.seconds, route.gameClock.endMinute);
+            result.displaySeconds = (route.gameClock.endMinute - route.gameClock.startMinute) * 60;
+        }
         const routeStart = Date.parse(route.startTime);
         const elapsed = timestamp => (Date.parse(timestamp) - routeStart) / 1000;
         let previousEnd = routeStart;
@@ -1723,8 +1846,14 @@
                 const transit = step.transitDetails;
                 const mode = transit ? VEHICLE_MODE[transit.transitLine.vehicle.type] : step.travelMode.toLowerCase();
                 const wait = (Date.parse(step.startTime) - previousEnd) / 1000;
+                const gameClock = step.gameClock;
+                if (gameClock) {
+                    result.gameMinutes.set(elapsed(step.startTime), gameClock.startMinute);
+                    result.gameMinutes.set(elapsed(step.endTime), gameClock.endMinute);
+                }
                 if (transit && wait >= 0.5) {
                     result.steps.push({mode: "wait", service: mode, meters: 0, seconds: wait,
+                        displaySeconds: gameClock && (gameClock.startMinute - gameClock.waitStartMinute) * 60,
                         start: (previousEnd - routeStart) / 1000, points: [step.startLocation]});
                 }
                 // a dot where the mode changes, but not right next to the start or the end (the short hop
@@ -1732,11 +1861,13 @@
                 const hop = (stepIndex === 1 && near(leg.steps[0])) || (stepIndex === leg.steps.length - 1 && near(step));
                 if (previousMode !== null && (transit || previousMode !== mode) && !hop) result.dots.push(step.startLocation);
                 const points = step.polyline.points;
-                const name = transit ? transit.transitLine.name : step.streetName || "";
+                const name = transit ? transit.transitLine.name : step.waterBodyName || step.streetName || "";
                 result.steps.push({
                     mode, transit: Boolean(transit), start: elapsed(step.startTime), end: elapsed(step.endTime),
                     name, serviceStyle: transit ? transitStyle(mode, name) : null,
+                    aviation: step.aviationDetails,
                     meters: step.distanceMeters, seconds: seconds(step.staticDuration), points,
+                    displaySeconds: gameClock && (gameClock.endMinute - gameClock.startMinute) * 60,
                     direction: bearing(points[0], points[points.length - 1]),
                     stops: transit && mode !== "ferry" ? transit.stopCount : 0,
                     destination: transit ? transit.headsign : "",
@@ -1752,38 +1883,144 @@
         return result;
     }
 
+    function nextQuarter(minute) {
+        return Math.ceil(minute / 15) * 15;
+    }
+
+    function scheduleNow() {
+        if (state.preferences.duration !== "in-game") return Date.now() / 60000;
+        const now = new Date();
+        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        // This only supplies a familiar default; route clocks use the GeoLib profiles.
+        return ((now - midnight) / 1000 % 7200) / 5;
+    }
+
+    function scheduleLabel(minute, inGame) {
+        if (inGame) {
+            const clock = Math.floor((minute % 1440 + 1440) % 1440);
+            return new Intl.DateTimeFormat("en-US", {hour: "numeric", minute: "2-digit",
+                timeZone: "UTC"}).format(new Date(clock * 60000));
+        }
+        return new Intl.DateTimeFormat("en-US", {hour: "numeric", minute: "2-digit"})
+            .format(new Date(minute * 60000));
+    }
+
+    function updateScheduleOptions() {
+        const schedule = state.schedule;
+        const inGame = state.preferences.duration === "in-game";
+        elements.routeDate.hidden = !inGame;
+        elements.routeTimeMode.value = schedule.mode;
+        elements.routeDate.value = schedule.date;
+        const base = schedule.mode === "depart" ? schedule.departureBase : schedule.arrivalBase;
+        if (base === null) return;
+        const selected = schedule.value;
+        const key = `${inGame}:${base}`;
+        if (elements.routeTime.dataset.options !== key) {
+            const today = new Date(base * 60000).getDate();
+            elements.routeTime.replaceChildren(...Array.from({length: 96}, (_, index) => {
+                const minute = base + index * 15;
+                const nextDay = inGame ? Math.floor(minute / 1440) > Math.floor(base / 1440)
+                    : new Date(minute * 60000).getDate() !== today;
+                return new Option(scheduleLabel(minute, inGame) + (nextDay ? " (+1 day)" : ""), String(minute));
+            }));
+            elements.routeTime.dataset.options = key;
+        }
+        const displayed = Math.max(base, Math.min(base + 95 * 15, selected ?? base));
+        elements.routeTime.value = String(displayed);
+        elements.routeTime.setAttribute("aria-label", schedule.mode === "depart" ? "Departure time" : "Arrival deadline");
+    }
+
+    function routeArrival(route, departure) {
+        return route.gameClock?.endMinute ?? departure + seconds(route.duration) / 60;
+    }
+
+    async function routeByDeadline(solve, deadline, earliest, estimate, timed) {
+        const predicted = Math.max(earliest, Math.floor((deadline - estimate) / 15) * 15);
+        const first = Math.max(earliest, Math.min(deadline, predicted + (timed ? 15 : 0)));
+        let best = null;
+        let last = null;
+        // A bounded probe avoids one route search per option. Probe down until
+        // feasible, or up if the initial estimate was conservative.
+        for (let departure = first, attempt = 0; departure >= earliest && departure <= deadline && attempt < 6; attempt++) {
+            const route = await solve(departure);
+            const arrival = route ? routeArrival(route, departure) : Infinity;
+            if (arrival <= deadline) {
+                best = {route, departure};
+                if (!timed || last !== null && departure < last) break;
+                last = departure;
+                departure += 15;
+            } else {
+                if (best) break;
+                last = departure;
+                departure -= 15;
+            }
+        }
+        return best;
+    }
+
     // Compare driving and enabled transit services. With neither, route on foot.
     async function requestRoute() {
         if (!state.geoReady || state.waypoints.length < 2 || state.waypoints.some(place => !place)) {
             elements.routeStatus.textContent = "";
+            elements.routeSchedule.hidden = true;
             return;
         }
         const id = ++state.request;
         elements.routeStatus.textContent = "Calculating…";
-        const {car, bus, train, ferry} = state.preferences;
-        state.pendingRoutePlaces = state.waypoints.slice();
+        const {car, bicycle, bus, train, ferry, boat, helicopter, plane, duration} = state.preferences;
+        const inGame = duration === "in-game";
         const points = state.waypoints.map(place => place.point);
-        const departure = Date.now();
-        const request = {origin: points[0], destination: points.at(-1), intermediates: points.slice(1, -1),
-            departureTime: timetableTime(departure), routeModifiers: {avoidFerries: !ferry}};
-        const allowed = [...(bus ? ["BUS"] : []), ...(train ? ["RAIL"] : []), ...(ferry ? ["FERRY"] : [])];
-        const requests = [];
-        const ask = body => computeRoutes(body).then(route => ({...route, travelMode: body.travelMode}));
-        if (car) requests.push(ask({...request, travelMode: "DRIVE"}));
-        if (allowed.length) {
-            requests.push(ask({...request, travelMode: "TRANSIT", transitPreferences: {allowedTravelModes: allowed}}));
+        const schedule = state.schedule;
+        const key = JSON.stringify([points, inGame, schedule.date]);
+        if (schedule.key !== key) {
+            if (schedule.mode === "arrive") schedule.value = null;
+            Object.assign(schedule, {key, mode: "depart", arrivalBase: null, estimate: null});
         }
-        if (!requests.length) requests.push(ask({...request, travelMode: "WALK"}));
+        state.pendingRoutePlaces = state.waypoints.slice();
+        // Keep the 24-hour window fixed while the user compares routes.
+        schedule.departureBase ??= nextQuarter(scheduleNow());
+        const earliest = schedule.departureBase;
+        const allowed = [...(bus ? ["BUS"] : []), ...(train ? ["RAIL"] : []), ...(ferry ? ["FERRY"] : [])];
+        const travelMode = car ? "MULTIMODAL" : allowed.length ? "TRANSIT" : "WALK";
+        const transitPreferences = {allowedTravelModes: allowed};
+
+        async function solve(departure) {
+            if (id !== state.request) return null;
+            const today = new Date();
+            const actual = inGame ? new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+                + departure * 60000 : departure * 60000;
+            const request = {origin: points[0], destination: points.at(-1), intermediates: points.slice(1, -1),
+                travelMode, transitPreferences,
+                departureTime: timetableTime(actual), routeModifiers: {
+                    avoidFerries: !ferry, allowBoat: boat, allowBicycle: bicycle, allowHelicopter: helicopter, allowPlane: plane},
+                ...(inGame ? {gameClock: {date: schedule.date, minute: departure}} : {})};
+            return computeRoutes(request, id).catch(error => {
+                if (error.message === "no route") return null;
+                throw error;
+            });
+        }
+
         try {
-            // with the car too, public transport only when it rides something (not just a walk)
-            const rides = route => route.legs.some(leg => leg.steps.some(step => step.transitDetails));
-            const outcomes = await Promise.allSettled(requests);
-            const routes = outcomes.filter(outcome => outcome.status === "fulfilled").map(outcome => outcome.value)
-                .filter((route, index, all) => all.length === 1 || route.travelMode === "DRIVE" || rides(route));
+            const departure = Math.max(earliest, schedule.value ?? earliest);
+            const choice = schedule.mode === "arrive"
+                ? await routeByDeadline(solve, schedule.value ?? schedule.arrivalBase, earliest, schedule.estimate, inGame || bus || train)
+                : {departure, route: await solve(departure)};
             if (id !== state.request) return;
-            if (!routes.length) throw outcomes.find(outcome => outcome.status === "rejected")?.reason ?? new Error("No route");
-            routes.sort((a, b) => seconds(a.duration) - seconds(b.duration));
-            showRoute({...itineraryFromRoute(routes[0]), departure});
+            if (!choice?.route) {
+                invalidateRoute();
+                elements.routeStatus.textContent = schedule.mode === "arrive"
+                    ? "No route found by that time." : "No route found for the selected travel modes.";
+                return;
+            }
+            const arrival = routeArrival(choice.route, choice.departure);
+            schedule.estimate = arrival - choice.departure;
+            if (schedule.mode === "depart") {
+                schedule.value = choice.departure;
+                schedule.arrivalBase = nextQuarter(arrival);
+            }
+            showRoute({...itineraryFromRoute(choice.route), departure: choice.departure * 60000});
+            elements.routeSchedule.hidden = false;
+            updateScheduleOptions();
         } catch (error) {
             if (id !== state.request) return;
             invalidateRoute();
@@ -1793,23 +2030,52 @@
     }
 
     function transitStyle(mode, serviceName) {
-        const name = mode === "ferry" ? "Dalton Island Ferry" : serviceName;
+        const name = mode === "ferry" ? "Dalton Island Ferry" : serviceName === "AMLOCO" ? "AmLoco" : serviceName;
         const busNumber = mode === "bus" ? name.split(" ", 1)[0] : "";
-        const key = Object.hasOwn(state.transitColors, name) ? name : busNumber;
+        const operator = ["Hamlet Local Services", "Capri Trolley"].find(line => name.startsWith(line + " "));
+        const key = operator || (Object.hasOwn(state.transitColors, name) ? name : busNumber);
         const colors = Object.hasOwn(state.transitColors, key) ? state.transitColors[key] : null;
         return {
-            badge: name === "AMLOCO" ? "Amloco" : colors ? key : name,
+            badge: colors ? key : name,
             suffix: colors && key !== name ? name.slice(key.length) : "",
             colors,
         };
+    }
+
+    function routeSegmentColor(step) {
+        if (step.aviation) return "#ffffff";
+        return ROUTE_MODE_COLORS[step.mode] || step.serviceStyle?.colors?.background;
     }
 
     function routeColorRgba(hex) {
         return [1, 3, 5].map(start => parseInt(hex.slice(start, start + 2), 16) / 255).concat(1);
     }
 
-    function isWalkingOrSwimming(mode) {
-        return mode === "walk" || mode === "swim";
+    function itineraryBadge(label) {
+        const badge = document.createElement("strong");
+        badge.className = "transit-badge";
+        badge.textContent = label;
+        return badge;
+    }
+
+    function appendHelicopterTerminal(step, takeoff) {
+        const point = takeoff ? step.points[0] : step.points.at(-1);
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "itinerary-line itinerary-flight-terminal";
+        row.style.setProperty("--segment-color", routeSegmentColor(step));
+        const text = document.createDocumentFragment();
+        text.append(takeoff ? "Take off from " : "Land at ",
+            itineraryBadge(gtageolib.encodePlusCode(point[0], point[1])));
+        row.append(itineraryCells(text, null));
+        row.addEventListener("click", event => selectItinerary(row, point, null, event));
+        elements.itinerary.appendChild(row);
+    }
+
+    function setTimelineColor(row, step) {
+        if (!step) return;
+        const color = step.mode === "wait" ? ROUTE_MODE_COLORS.walk : routeSegmentColor(step);
+        if (color) row.style.setProperty("--segment-color", color);
     }
 
     function renderItinerary() {
@@ -1817,11 +2083,14 @@
         elements.routeStatus.textContent = "";
         if (!state.route) return;
         const originPlace = state.routePlaces[0];
-        const originIndex = state.waypoints.findIndex(function(place) { return place?.id === originPlace.id; });
+        const currentIndex = (place, index) => state.waypoints[index]?.id === place.id
+            ? index : state.waypoints.findIndex(waypoint => waypoint?.id === place.id);
+        const originIndex = currentIndex(originPlace, 0);
         const origin = document.createElement("button");
         origin.type = "button";
         origin.className = "itinerary-line itinerary-endpoint itinerary-terminal";
         origin.classList.toggle("has-place-icon", Boolean(iconMarkerFor(originPlace)));
+        setTimelineColor(origin, state.route.steps.at(0));
         origin.classList.toggle("selected", state.selectedWaypoint === originIndex);
         origin.append(itineraryCells(displayPlace(originPlace), 0));
         origin.dataset.waypoint = originIndex;
@@ -1829,31 +2098,63 @@
             origin, originPlace.point, originIndex >= 0 ? originIndex : null, event
         ));
         elements.itinerary.appendChild(origin);
+        function appendViaStops(after) {
+            for (const stop of state.route.stops || []) {
+                if (stop.after !== after) continue;
+                const viaPlace = state.routePlaces[stop.waypoint];
+                const viaIndex = currentIndex(viaPlace, stop.waypoint);
+                const via = document.createElement("button");
+                via.type = "button";
+                via.className = "itinerary-line itinerary-endpoint";
+                setTimelineColor(via, state.route.steps.at(after));
+                via.classList.toggle("selected", state.selectedWaypoint === viaIndex);
+                via.dataset.waypoint = viaIndex;
+                via.append(itineraryCells(displayPlace(viaPlace), stop.time));
+                via.addEventListener("click", event => selectItinerary(
+                    via, viaPlace.point, viaIndex >= 0 ? viaIndex : null, event
+                ));
+                elements.itinerary.appendChild(via);
+            }
+        }
+        appendViaStops(0);
         for (const [stepIndex, step] of state.route.steps.entries()) {
+            const helicopter = step.mode === "helicopter" && step.aviation;
+            if (helicopter) appendHelicopterTerminal(step, true);
             const item = document.createElement("button");
             item.type = "button";
             item.className = "itinerary-line itinerary-step";
             item.classList.toggle("selected", stepIndex === state.selectedStep);
-            item.classList.toggle("walk-swim", step.mode === "wait" || isWalkingOrSwimming(step.mode));
+            setTimelineColor(item, step);
             const text = document.createDocumentFragment();
-            const duration = formatDuration(step.seconds);
+            const duration = formatDuration(step.displaySeconds ?? step.seconds);
             const details = step.mode === "wait" ? duration : `${formatDistance(step.meters)}, ${duration}`;
             if (step.mode === "wait") {
                 text.append(`Wait for the ${step.service} (${details})`);
             } else if (step.transit) {
-                const line = document.createElement("strong");
                 const {badge, suffix, colors} = step.serviceStyle;
-                line.textContent = badge;
+                const line = itineraryBadge(badge);
                 if (colors) {
-                    line.className = "transit-badge";
-                    item.style.setProperty("--segment-color", colors.background);
                     line.style.setProperty("--transit-text", colors.text);
+                } else {
+                    line.classList.remove("transit-badge");
                 }
                 const stops = step.stops ? `${formatUnit(step.stops, "stop")}, ` : "";
                 const destination = step.destination ? ` to ${step.destination}` : "";
                 text.append("Take the ", line, `${suffix}${destination} (${stops}${details})`);
+            } else if (step.aviation) {
+                const {action, runway, heading, departurePoint, arrivalPoint, detour} = step.aviation;
+                if (action === "takeoff" || action === "land") {
+                    const takeoff = action === "takeoff";
+                    item.classList.add("itinerary-flight-terminal");
+                    text.append(`${takeoff ? "Take off from" : "Land on"} Runway ${runway} at `,
+                        itineraryBadge(takeoff ? departurePoint : arrivalPoint));
+                } else {
+                    const course = heading ?? Math.round(bearingDegrees(step.points[0], step.points.at(detour ? 1 : -1))) % 360;
+                    text.append(`Fly heading ${String(course).padStart(3, "0")}°`);
+                }
+                text.append(` (${details})`);
             } else {
-                const action = step.mode === "drive" ? "Drive" : step.mode === "swim" ? "Swim" : "Walk";
+                const action = {drive: "Drive", swim: "Swim", boat: "Navigate", bicycle: "Cycle"}[step.mode] || "Walk";
                 const street = step.name ? ` ${step.mode === "walk" ? "along" : "on"} ${step.name}` : "";
                 text.append(`${action} ${step.direction}${street} (${details})`);
             }
@@ -1865,28 +2166,16 @@
             });
             item.dataset.step = stepIndex;
             elements.itinerary.appendChild(item);
-            const stop = state.route.stops?.find(candidate => candidate.after === stepIndex + 1);
-            if (stop) {
-                const viaPlace = state.routePlaces[stop.waypoint];
-                const viaIndex = state.waypoints.findIndex(function(place) { return place?.id === viaPlace.id; });
-                const via = document.createElement("button");
-                via.type = "button";
-                via.className = "itinerary-line itinerary-endpoint";
-                via.classList.toggle("selected", state.selectedWaypoint === viaIndex);
-                via.dataset.waypoint = viaIndex;
-                via.append(itineraryCells(displayPlace(viaPlace), stop.time));
-                via.addEventListener("click", event => selectItinerary(
-                    via, viaPlace.point, viaIndex >= 0 ? viaIndex : null, event
-                ));
-                elements.itinerary.appendChild(via);
-            }
+            if (helicopter) appendHelicopterTerminal(step, false);
+            appendViaStops(stepIndex + 1);
         }
         const destinationPlace = state.routePlaces.at(-1);
-        const destinationIndex = state.waypoints.findIndex(function(place) { return place?.id === destinationPlace.id; });
+        const destinationIndex = currentIndex(destinationPlace, state.routePlaces.length - 1);
         const destination = document.createElement("button");
         destination.type = "button";
         destination.className = "itinerary-line itinerary-endpoint itinerary-terminal";
         destination.classList.toggle("has-place-icon", Boolean(iconMarkerFor(destinationPlace)));
+        setTimelineColor(destination, state.route.steps.at(-1));
         destination.classList.toggle("selected", state.selectedWaypoint === destinationIndex);
         destination.dataset.waypoint = destinationIndex;
         destination.append(itineraryCells(displayPlace(destinationPlace), state.route.seconds));
@@ -1894,7 +2183,7 @@
             destination, destinationPlace.point, destinationIndex >= 0 ? destinationIndex : null, event
         ));
         elements.itinerary.appendChild(destination);
-        elements.routeStatus.textContent = `Total: ${formatDistance(state.route.meters)}, ${formatDuration(state.route.seconds)}`;
+        elements.routeStatus.textContent = `Total: ${formatDistance(state.route.meters)}, ${formatDuration(state.route.displaySeconds ?? state.route.seconds)}`;
     }
 
     function itineraryCells(label, elapsed, arrival = null) {
@@ -2019,6 +2308,7 @@
     }
 
     function renderRouteOverlay() {
+        state.redrawRestrictedAirspace?.();
         const visible = state.dimension === "2d" && state.route?.points.length;
         elements.routeOverlay.hidden = !visible;
         elements.routeOverlay.style.display = visible ? "" : "none";
@@ -2036,7 +2326,7 @@
                     points: step.points,
                     width: 10,
                     color: stepIndex === state.selectedStep ? [0, 0.5, 1, 0.95]
-                        : routeColorRgba(step.serviceStyle?.colors?.background || (isWalkingOrSwimming(step.mode) ? WALK_SWIM_COLOR : ACCENT_COLOR)),
+                        : routeColorRgba(routeSegmentColor(step) || ACCENT_COLOR),
                 }]) : []});
         }
         if (!visible) return;
@@ -2046,8 +2336,7 @@
             const path = document.createElementNS(NS, "path");
             let pointerStart = null;
             path.dataset.step = stepIndex;
-            path.classList.toggle("walk-swim", isWalkingOrSwimming(step.mode));
-            const color = step.serviceStyle?.colors?.background;
+            const color = routeSegmentColor(step);
             if (color) path.style.setProperty("--segment-color", color);
             path.classList.toggle("selected", stepIndex === state.selectedStep);
             path.setAttribute("d", step.points.map((point, pointIndex) => {
@@ -2126,13 +2415,14 @@
         if (state.pointerInPanel) {
             let note = "";
             if (state.preferencesOpen) {
-                note = "In-game duration based on the Leonida Mean Minute (5\u00a0seconds in real life)";
+                note = "In-game durations account for quantized seasonal progression, heliocromatic time dilation, and solar time zones.";
             } else {
-                const now = new Date();
-                const day = now.toLocaleDateString("en-US", {weekday: "short"});
-                const time = now.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", hour12: true})
+                const departure = new Date(state.route?.departure ?? Date.now());
+                const day = departure.toLocaleDateString("en-US", {weekday: "short"});
+                const time = departure.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", hour12: true})
                     .replace(/\s+/g, "\u00a0");
-                note = `Public transit schedule based on local day and time (${day},\u00a0${time})`;
+                note = state.preferences.duration === "in-game" ? "Public transit uses the selected in-game date and time"
+                    : `Public transit uses local time (${day},\u00a0${time})`;
             }
             if (elements.coordinateLine.textContent !== note) elements.coordinateLine.textContent = note;
             elements.locationLine.textContent = "";
@@ -2209,13 +2499,20 @@
             state.map.set({tileSet: STYLE_OPTIONS[value]});
             elements.selectionImage.refreshMapPreview?.();
             for (const slot of elements.routeImages.children) slot.refreshMapPreview();
-        } else if (name === "grid") {
+        } else if (name === "grid" || name === "timeZones") {
             state.redrawGrid?.();
         } else if (name === "buildingVisibility") {
             state.map.set({showBuildings: value === "on"});
         }
         renderPreferences();
-        if (name === "car" || name === "bus" || name === "train" || name === "ferry") {
+        if (name === "duration" && state.routing) {
+            state.schedule.departureBase = null;
+            state.schedule.value = null;
+            invalidateRoute();
+            requestRoute();
+            return;
+        }
+        if (["car", "bicycle", "bus", "train", "ferry", "boat", "helicopter", "plane"].includes(name)) {
             invalidateRoute();
             if (state.routing) requestRoute();
             return;
@@ -2283,6 +2580,23 @@
             else cyclePhoto(event.key === "ArrowLeft" ? -1 : 1);
         }, {capture: true});
         elements.directionsButton.addEventListener("click", () => beginDirections());
+        elements.routeTimeMode.addEventListener("change", () => {
+            state.schedule.mode = elements.routeTimeMode.value;
+            state.schedule.value = null;
+            updateScheduleOptions();
+            state.schedule.value = Number(elements.routeTime.value);
+            requestRoute();
+        });
+        elements.routeDate.addEventListener("change", () => {
+            state.schedule.date = elements.routeDate.value;
+            state.schedule.departureBase = null;
+            state.schedule.value = null;
+            requestRoute();
+        });
+        elements.routeTime.addEventListener("change", () => {
+            state.schedule.value = Number(elements.routeTime.value);
+            requestRoute();
+        });
         elements.addStopButton.addEventListener("click", addStop);
         elements.clearButton.addEventListener("click", closeDirections);
         elements.reverseButton.addEventListener("click", reverseDirections);
@@ -2380,6 +2694,7 @@
             delete state.preferences.showBuildings;
             if (!["off", "on"].includes(state.preferences.buildingVisibility)) state.preferences.buildingVisibility = "off";
             if (!["off", "on"].includes(state.preferences.grid)) state.preferences.grid = "off";
+            if (!["off", "on"].includes(state.preferences.timeZones)) state.preferences.timeZones = "off";
             savePreferences();
             if (!Object.hasOwn(STYLE_OPTIONS, state.preferences.style)) {
                 state.preferences.style = "Terrain";
@@ -2396,7 +2711,7 @@
                 script.onerror = () => reject(new Error("Could not load " + script.src));
                 document.head.appendChild(script);
             });
-            const transitColors = fetch("data/transit_colors.json?v=3").then(response => {
+            const transitColors = fetch("data/transit_colors.json?v=6").then(response => {
                 if (!response.ok) throw new Error(`Transit colors: HTTP ${response.status}`);
                 return response.json();
             }).catch(error => {
@@ -2404,8 +2719,9 @@
                 return {};
             });
             [state.geo, state.transitColors] = await Promise.all([
-                gtageolib.load(GEOLIB + "data/", {icons: ICONS}), transitColors,
+                gtageolib.load(GEOLIB + "data/", {icons: ICONS, gameClock: true}), transitColors,
             ]);
+            for (const day of state.geo.gameClock?.days || []) elements.routeDate.add(new Option(day.name, day.id));
             state.geoReady = true;
             initializeMap();
             finishLoading();

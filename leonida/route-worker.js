@@ -9,7 +9,7 @@ self.addEventListener("message", async event => {
     const message = event.data;
     if (message.type === "init") {
         try {
-            importScripts(message.geolib + "js/gtageolib.js");
+            importScripts(message.geolib + "js/gtageolib.js?v=44");
             geo = await gtageolib.load(message.geolib + "data/", {routing: true, places: false, landmarks: false});
             geo.router.walk = geo.router.buildWalk();   // now, not on the first walking or transit route
             geo.router.walkGoals = geo.router.buildGoals(geo.router.walk);

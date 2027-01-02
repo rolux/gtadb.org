@@ -63,12 +63,20 @@
     "background": "#dea6bd",
     "text": "#ffffff"
   },
-  "AMLOCO": {
+  "AmLoco": {
     "background": "#d33636",
     "text": "#ffffff"
   },
   "Dalton Island Ferry": {
     "background": "#808080",
+    "text": "#ffffff"
+  },
+  "Hamlet Local Services": {
+    "background": "#336600",
+    "text": "#ffffff"
+  },
+  "Capri Trolley": {
+    "background": "#0F6058",
     "text": "#ffffff"
   }
 }
